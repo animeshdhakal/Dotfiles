@@ -35,30 +35,3 @@ yabai -m rule --add app="^Calculator$" manage=off
 yabai -m rule --add app="^QuickTime Player$" manage=off
 yabai -m rule --add subrole="^AXDialog$" manage=off
 yabai -m rule --add app="^([kK]itty|Ghostty)$" title="^yazi-float$" manage=off grid=20:20:3:3:14:14
-
-
-# Space allocation (5 spaces on Display 1, 5 spaces on Display 2)
-(
-  num_displays=$(yabai -m query --displays 2>/dev/null | jq 'length' 2>/dev/null || echo 1)
-  d1_count=$(yabai -m query --spaces --display 1 2>/dev/null | jq 'length' 2>/dev/null || echo 0)
-  while (( d1_count < 5 )); do
-    yabai -m display --focus 1 >/dev/null 2>&1
-    if ! yabai -m space --create >/dev/null 2>&1; then
-      break
-    fi
-    sleep 0.2
-    d1_count=$(yabai -m query --spaces --display 1 2>/dev/null | jq 'length' 2>/dev/null || echo 5)
-  done
-
-  if (( num_displays >= 2 )); then
-    d2_count=$(yabai -m query --spaces --display 2 2>/dev/null | jq 'length' 2>/dev/null || echo 0)
-    while (( d2_count < 5 )); do
-      yabai -m display --focus 2 >/dev/null 2>&1
-      if ! yabai -m space --create >/dev/null 2>&1; then
-        break
-      fi
-      sleep 0.2
-      d2_count=$(yabai -m query --spaces --display 2 2>/dev/null | jq 'length' 2>/dev/null || echo 5)
-    done
-  fi
-) &

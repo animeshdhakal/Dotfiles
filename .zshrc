@@ -25,6 +25,8 @@ alias cat='bat'
 alias ..='cd ..'
 alias ...='cd ../..'
 alias vim='nvim'
+alias act='source .venv/bin/activate'
+alias dct='deactivate'
 
 rm() {
   local args=()
@@ -83,3 +85,6 @@ start_vivado() {
   orb -m vivado bash -c "source /home/animesh/xilinx/2026.1/Vivado/settings64.sh && DISPLAY=host.orb.internal:0 LD_PRELOAD=/lib/x86_64-linux-gnu/libudev.so.1 vivado"
 }
 
+
+# Added by Kiri: its docker and kiri commands (kiri setup --uninstall removes this)
+case ":$PATH:" in *":$HOME/.kiri/bin:"*) ;; *) export PATH="$PATH:$HOME/.kiri/bin" ;; esac

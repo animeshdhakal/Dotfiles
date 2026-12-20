@@ -1,91 +1,165 @@
+#:schema https://raw.githubusercontent.com/y3owk1n/neru/v1.63.0/schemas/config.schema.json
+# Neru Configuration - Tokyo Night Storm Theme
+# Documentation: https://github.com/y3owk1n/neru/blob/main/docs/reference/configuration.md
+
 [general]
 passthrough_unbounded_keys = true
 
-[hotkeys]
-"Option+U" = "recursive_grid --cursor-selection-mode hold"
-"Option+I" = "scroll"
+# ==============================================================================
+# Global Theme (Tokyo Night Storm)
+# ==============================================================================
+[theme.dark]
+surface = "#24283b"
+accent = "#7aa2f7"
+accent_alt = "#bb9af7"
+on_accent_alt = "#1a1b26"
+text = "#c0caf5"
 
+[theme.light]
+surface = "#e1e2e7"
+accent = "#34548a"
+accent_alt = "#5a3e8e"
+on_accent_alt = "#ffffff"
+text = "#343b58"
+
+# ==============================================================================
+# Global Hotkeys
+# ==============================================================================
+[hotkeys]
+# Navigation modes (all toggleable: press to open, press again to exit)
+"Option+U" = "recursive_grid --toggle"
+"Option+I" = "scroll --toggle"
+"Option+O" = "hints --action left_click --exit-on-unmatched --toggle"
+
+# Disable default chords that clash with macOS / yabai
 "Cmd+Shift+Space" = "__disabled__"
 "Cmd+Shift+G" = "__disabled__"
 "Cmd+Shift+C" = "__disabled__"
 "Cmd+Shift+S" = "__disabled__"
 
-[scroll.hotkeys]
-"," = "action move_mouse --center"
-"." = "recursive_grid --cursor-selection-mode hold"
+# ==============================================================================
+# Scroll Mode
+# ==============================================================================
+[scroll]
+scroll_step = 50
+scroll_step_half = 500
+scroll_step_full = 1000000
+invert_scroll = false
 
+[scroll.hotkeys]
+# Exit scroll mode
+"Escape" = "idle"
+
+# Quick mode switching & centering
+"," = "action move_mouse --center"
+"." = "recursive_grid --toggle"
+
+# Mouse clicks & drag actions
 "Space" = ["action left_click", "idle"]
 "Shift+Space" = "action left_click"
 "Cmd+Space" = ["action right_click", "idle"]
 "Cmd+Shift+Space" = "action right_click"
-
+"Option+Space" = ["action left_click", "action left_click", "idle"]
+"Option+Shift+Space" = ["action left_click", "action left_click"]
 "Shift+M" = "action middle_click"
 "Shift+D" = "action mouse_down"
 "Shift+U" = "action mouse_up"
 
+# Mouse fine-movement (arrows: 25px)
 "Up" = "action move_mouse_relative --dx=0 --dy=-25"
 "Down" = "action move_mouse_relative --dx=0 --dy=25"
 "Left" = "action move_mouse_relative --dx=-25 --dy=0"
 "Right" = "action move_mouse_relative --dx=25 --dy=0"
 
+# Fast mouse movement (Cmd + arrows: 150px)
 "Cmd+Up" = "action move_mouse_relative --dx=0 --dy=-150"
 "Cmd+Down" = "action move_mouse_relative --dx=0 --dy=150"
 "Cmd+Left" = "action move_mouse_relative --dx=-150 --dy=0"
 "Cmd+Right" = "action move_mouse_relative --dx=150 --dy=0"
 
+# Micro mouse movement (Shift + arrows: 5px)
 "Shift+Up" = "action move_mouse_relative --dx=0 --dy=-5"
 "Shift+Down" = "action move_mouse_relative --dx=0 --dy=5"
 "Shift+Left" = "action move_mouse_relative --dx=-5 --dy=0"
 "Shift+Right" = "action move_mouse_relative --dx=5 --dy=0"
 
+# Disabled to prevent clashing with custom click mappings
 "Shift+L" = "__disabled__"
 "Shift+R" = "__disabled__"
 "Shift+I" = "__disabled__"
 
-
+# ==============================================================================
+# Recursive Grid Mode (Mouseless Precision Navigation)
+# ==============================================================================
 [recursive_grid]
+enabled = true
+capture_scope = "screen"
 grid_cols = 5
 grid_rows = 5
 keys = "qwertasdfgcvbnmyuiophjkl;"
 
-[recursive_grid.ui]
-line_color = "#DC143C"
-line_width = 1
-text_color = "#00000000"
-highlight_color = "#00000000"
+[recursive_grid.animation]
+enabled = true
+duration_ms = 100
 
+[recursive_grid.ui]
+font_family = "JetBrains Mono"
+font_size = 11
+min_font_size = 7
+line_color = "#7aa2f7"
+line_width = 1
+text_color = "#00000000" # transparent: hide cell labels
+highlight_color = "#337aa2f7"
+label_background = false
+label_background_color = "#E61f2335"
+label_background_border_width = 1
+label_background_border_radius = 4
+label_background_padding_x = 5
+label_background_padding_y = 2
 
 [recursive_grid.hotkeys]
+# Exit & Mode switching
+"Escape" = "idle"
+"`" = "toggle-cursor-follow-selection"
+"," = "action reset"
+"." = ["action move_mouse", "scroll --toggle"]
+
+# Cell sliding (nudge selection box at current depth)
+"Ctrl+Up" = "action move_cell --direction up"
+"Ctrl+Down" = "action move_cell --direction down"
+"Ctrl+Left" = "action move_cell --direction left"
+"Ctrl+Right" = "action move_cell --direction right"
+
+# Mouse fine-movement (arrows: 25px)
 "Up" = "action move_mouse_relative --dx=0 --dy=-25"
 "Down" = "action move_mouse_relative --dx=0 --dy=25"
 "Left" = "action move_mouse_relative --dx=-25 --dy=0"
 "Right" = "action move_mouse_relative --dx=25 --dy=0"
 
+# Fast mouse movement (Cmd + arrows: 150px)
 "Cmd+Up" = "action move_mouse_relative --dx=0 --dy=-150"
 "Cmd+Down" = "action move_mouse_relative --dx=0 --dy=150"
 "Cmd+Left" = "action move_mouse_relative --dx=-150 --dy=0"
 "Cmd+Right" = "action move_mouse_relative --dx=150 --dy=0"
 
+# Micro mouse movement (Shift + arrows: 5px)
 "Shift+Up" = "action move_mouse_relative --dx=0 --dy=-5"
 "Shift+Down" = "action move_mouse_relative --dx=0 --dy=5"
 "Shift+Left" = "action move_mouse_relative --dx=-5 --dy=0"
 "Shift+Right" = "action move_mouse_relative --dx=5 --dy=0"
 
+# Mouse clicks & Drag actions
 "Space" = ["action left_click", "idle"]
 "Shift+Space" = ["action left_click", "action reset"]
 "Cmd+Space" = ["action right_click", "idle"]
 "Cmd+Shift+Space" = ["action right_click", "action reset"]
 "Option+Space" = ["action left_click", "action left_click", "idle"]
 "Option+Shift+Space" = ["action left_click", "action left_click", "action reset"]
-
 "Shift+M" = "action middle_click"
 "Shift+D" = "action mouse_down"
 "Shift+U" = "action mouse_up"
 
-"`" = "toggle-cursor-follow-selection"
-"," = "action reset"
-"." = ["action move_mouse", "scroll"]
-
+# In-grid scrolling shortcuts
 "Ctrl+J" = "action scroll_down"
 "Ctrl+K" = "action scroll_up"
 "Ctrl+H" = "action scroll_left"
@@ -96,10 +170,59 @@ highlight_color = "#00000000"
 "Ctrl+B" = "action go_bottom"
 "Ctrl+M" = "action move_mouse"
 
+# Disabled to prevent clashing with custom click mappings
 "Shift+L" = "__disabled__"
 "Shift+R" = "__disabled__"
 "Shift+I" = "__disabled__"
 
-[systray]
+# ==============================================================================
+# Hints Mode (Fast Direct Clicking via Accessibility API)
+# ==============================================================================
+[hints]
+enabled = true
+hint_characters = "asdfghjklqwertyuiopzxcvbnm"
+
+[hints.ui]
+font_family = "JetBrains Mono"
+font_size = 11
+text_color = "#c0caf5"
+matched_text_color = "#ff9e64"
+background_color = "#F01f2335"
+border_color = "#7aa2f7"
+border_width = 1
+border_radius = 4
+padding_x = 5
+padding_y = 2
+placement = "center"
+
+[hints.search_input_ui]
+font_family = "JetBrains Mono"
+font_size = 12
+text_color = "#c0caf5"
+background_color = "#F01f2335"
+border_color = "#7aa2f7"
+border_width = 1
+border_radius = 6
+padding_x = 8
+padding_y = 4
+position = "bottom_center"
+y_offset = 32
+width = 320
+
+# ==============================================================================
+# Visual Feedback & Indicators
+# ==============================================================================
+[mouse_action_indicator]
 enabled = false
 
+[mode_indicator.scroll]
+enabled = false
+
+[mode_indicator.recursive_grid]
+enabled = false
+
+[mode_indicator.hints]
+enabled = false
+
+[systray]
+enabled = false

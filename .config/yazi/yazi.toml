@@ -1,0 +1,4 @@
+[opener]
+edit = [
+  { run = "ms %s", desc = "Mitos", for = "unix", block = true },
+]

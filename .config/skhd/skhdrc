@@ -5,13 +5,9 @@ rcmd - l: skhd -k "right"
 rcmd - k: skhd -k "up"
 rcmd - j: skhd -k "down"
 
-alt - return         : open -na "Kitty"
-shift + alt - return : open -na "Firefox"
-shift + alt - f      : /Users/animesh/.bin/kitty-toggle.sh
 shift + alt - t      : open -a "TickTick"
 shift + alt - i      : open -a "IINA"
 shift + alt - 0x29   : pmset displaysleepnow # Semicolon
-shift + alt - l      : open -a "LocalSend"
 
 alt - h : yabai -m window --focus west
 alt - j : yabai -m window --focus south
