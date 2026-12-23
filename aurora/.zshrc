@@ -12,6 +12,16 @@ export VISUAL="nvim"
 export MANPAGER="sh -c 'col -bx | bat -l man -p'"
 export VIRTUAL_ENV_DISABLE_PROMPT=1
 
+# Tokyo Night Storm palette for nmtui / libnewt (matches foot.ini)
+export NEWT_COLORS="\
+root=white,black border=blue,default window=white,default shadow=black,black title=cyan,default \
+button=black,blue actbutton=black,cyan compactbutton=white,gray \
+checkbox=white,default actcheckbox=black,blue entry=white,gray disentry=lightgray,black \
+label=white,default listbox=lightgray,default actlistbox=black,blue \
+sellistbox=cyan,default actsellistbox=black,cyan \
+textbox=white,default acttextbox=black,blue \
+helpline=lightgray,black roottext=cyan,black emptyscale=white,gray fullscale=black,blue"
+
 export PATH="$HOME/bin:$HOME/.bin:$HOME/.local/bin:$HOME/.bun/bin:$PATH"
 
 autoload -Uz compinit
@@ -77,3 +87,6 @@ function y() {
 	[ "$cwd" != "$PWD" ] && [ -d "$cwd" ] && builtin cd -- "$cwd" || builtin true
 	command rm -f -- "$tmp"
 }
+
+# bun completions
+[ -s "/home/animesh/.bun/_bun" ] && source "/home/animesh/.bun/_bun"

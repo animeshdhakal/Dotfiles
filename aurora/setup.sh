@@ -15,8 +15,9 @@ sudo dnf install -y --allowerasing \
   mate-polkit gnome-keyring gnome-keyring-pam \
   adw-gtk3-theme \
   helium-bin \
-  zsh jetbrains-mono-fonts starship tmux ripgrep fd-find zoxide bat eza trash-cli fzf yazi \
-  git neovim btop rclone wireguard-tools unzip
+  zsh jetbrains-mono-fonts google-noto-color-emoji-fonts starship tmux ripgrep fd-find zoxide bat eza trash-cli fzf yazi \
+  git neovim btop rclone wireguard-tools unzip \
+  docker-ce docker-cli docker-compose docker-buildx
 
 mkdir -p "$HOME/.local/share/fonts/JetBrainsMonoNerdFont"
 curl -fsSL https://github.com/ryanoasis/nerd-fonts/releases/latest/download/JetBrainsMono.zip -o /tmp/JetBrainsMono.zip
@@ -60,6 +61,9 @@ cp -a "$SCRIPT_DIR/.zshrc" "$SCRIPT_DIR/.zprofile" "$HOME/"
 cp -a "$SCRIPT_DIR/.bin/." "$HOME/.bin/"
 cp -a "$SCRIPT_DIR/.config/." "$HOME/.config/"
 chmod +x "$HOME/.bin/power-menu" "$HOME/.bin/toggle-mirror" "$HOME/.bin/audio-menu"
+
+sudo systemctl enable --now docker.service
+sudo usermod -aG docker "$USER"
 
 systemctl --user daemon-reload
 systemctl --user enable rclone-gdrive.service gnome-keyring-daemon.service
