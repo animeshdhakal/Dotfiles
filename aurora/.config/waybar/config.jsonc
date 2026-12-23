@@ -1,7 +1,7 @@
 {
     "layer": "top",
     "position": "top",
-    "height": 34,
+    "height": 40,
     "spacing": 0,
 
     "modules-left": [
@@ -10,12 +10,18 @@
     ],
     "modules-center": [],
     "modules-right": [
+        "tray",
         "pulseaudio",
         "backlight",
         "network",
         "battery",
         "clock"
     ],
+
+    "tray": {
+        "icon-size": 14,
+        "spacing": 8
+    },
 
     "sway/workspaces": {
         "disable-scroll": false,
@@ -27,14 +33,6 @@
         "format": "[{}]"
     },
 
-    "sway/window": {
-        "format": "{title}",
-        "max-length": 60,
-        "rewrite": {
-            "": ""
-        }
-    },
-
     "pulseaudio": {
         "format": "{icon} {volume}%",
         "format-muted": "",
@@ -43,7 +41,8 @@
             "default": ["", "", ""]
         },
         "scroll-step": 5,
-        "on-click": "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"
+        "on-click": "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle",
+        "on-click-right": "~/.bin/audio-menu"
     },
 
     "backlight": {

@@ -25,6 +25,7 @@ alias cat='bat'
 alias ..='cd ..'
 alias ...='cd ../..'
 alias vim='nvim'
+alias ssh='TERM=xterm-256color ssh'
 alias act='source .venv/bin/activate'
 alias dct='deactivate'
 

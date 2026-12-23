@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if pkill -x wl-mirror 2>/dev/null; then
+  exit 0
+fi
+
+if ! command -v wl-mirror >/dev/null 2>&1; then
+  command -v notify-send >/dev/null 2>&1 && notify-send "Display mirror" "wl-mirror is not installed (run: sudo dnf install -y wl-mirror)"
+  echo "wl-mirror is not installed (run: sudo dnf install -y wl-mirror)" >&2
+  exit 1
+fi
+
+ext="$(swaymsg -t get_outputs | python3 -c "
+import json, sys
+for o in json.load(sys.stdin):
+    if o.get('name') != 'eDP-1':
+        print(o['name'])
+        break
+")"
+
+if [ -z "$ext" ]; then
+  command -v notify-send >/dev/null 2>&1 && notify-send "Display mirror" "No external display detected"
+  echo "No external display detected" >&2
+  exit 1
+fi
+
+swaymsg "output eDP-1 enable; output $ext enable" >/dev/null
+sleep 0.2
+exec wl-mirror --fullscreen-output "$ext" eDP-1
