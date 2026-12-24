@@ -3,7 +3,18 @@
 add_newline = false
 scan_timeout = 100
 
-format = "$directory$git_branch$git_status$nodejs$rust$golang$php $character"
+format = "$directory$os$git_branch$git_status$nodejs$rust$golang$php $character"
+
+[os]
+disabled = true
+format = "[$symbol](#blue) "
+
+[os.symbols]
+Ubuntu  = "󰕈"
+Artix   = "󰣇"
+Arch    = "󰣇"
+CachyOS = "󰣇"
+Macos   = ""
 
 [directory]
 format            = "[$path](cyan) "

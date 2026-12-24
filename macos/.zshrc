@@ -12,16 +12,6 @@ export VISUAL="nvim"
 export MANPAGER="sh -c 'col -bx | bat -l man -p'"
 export VIRTUAL_ENV_DISABLE_PROMPT=1
 
-# Tokyo Night Storm palette for nmtui / libnewt (matches foot.ini)
-export NEWT_COLORS="\
-root=white,black border=blue,default window=white,default shadow=black,black title=cyan,default \
-button=black,blue actbutton=black,cyan compactbutton=white,gray \
-checkbox=white,default actcheckbox=black,blue entry=white,gray disentry=lightgray,black \
-label=white,default listbox=lightgray,default actlistbox=black,blue \
-sellistbox=cyan,default actsellistbox=black,cyan \
-textbox=white,default acttextbox=black,blue \
-helpline=lightgray,black roottext=cyan,black emptyscale=white,gray fullscale=black,blue"
-
 export PATH="$HOME/bin:$HOME/.bin:$HOME/.local/bin:$HOME/.bun/bin:$PATH"
 
 autoload -Uz compinit
@@ -35,7 +25,6 @@ alias cat='bat'
 alias ..='cd ..'
 alias ...='cd ../..'
 alias vim='nvim'
-alias ssh='TERM=xterm-256color ssh'
 alias act='source .venv/bin/activate'
 alias dct='deactivate'
 
@@ -88,5 +77,14 @@ function y() {
 	command rm -f -- "$tmp"
 }
 
-# bun completions
-[ -s "/home/animesh/.bun/_bun" ] && source "/home/animesh/.bun/_bun"
+
+start_vivado() {
+  open -a XQuartz
+  sleep 2
+  DISPLAY=:0 /opt/X11/bin/xhost + localhost
+  orb -m vivado bash -c "source /home/animesh/xilinx/2026.1/Vivado/settings64.sh && DISPLAY=host.orb.internal:0 LD_PRELOAD=/lib/x86_64-linux-gnu/libudev.so.1 vivado"
+}
+
+
+# Added by Kiri: its docker and kiri commands (kiri setup --uninstall removes this)
+case ":$PATH:" in *":$HOME/.kiri/bin:"*) ;; *) export PATH="$PATH:$HOME/.kiri/bin" ;; esac

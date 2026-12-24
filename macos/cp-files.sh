@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Back up this Mac's config files into the root of the Dotfiles repo.
+# Back up this Mac's config files into the macos/ folder of the dotfiles repo.
 #
 # Usage:
 #   ./cp-files.sh          # copy files into the repo

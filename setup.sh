@@ -57,7 +57,7 @@ if command -v aurora-speaker-upgrade >/dev/null 2>&1; then
 fi
 
 mkdir -p "$HOME/cloud" "$HOME/Pictures/Screenshots" "$HOME/Pictures/Wallpapers" "$HOME/.bin" "$HOME/.config"
-cp -a "$SCRIPT_DIR/.zshrc" "$SCRIPT_DIR/.zprofile" "$HOME/"
+cp -a "$SCRIPT_DIR/.zshrc" "$SCRIPT_DIR/.zprofile" "$SCRIPT_DIR/.tmux.conf" "$HOME/"
 cp -a "$SCRIPT_DIR/.bin/." "$HOME/.bin/"
 cp -a "$SCRIPT_DIR/.config/." "$HOME/.config/"
 chmod +x "$HOME/.bin/power-menu" "$HOME/.bin/toggle-mirror" "$HOME/.bin/audio-menu"
@@ -75,6 +75,9 @@ if [ -f /etc/pam.d/login ] && ! grep -q 'pam_gnome_keyring.so' /etc/pam.d/login;
     -e '/^session[[:space:]]\+include[[:space:]]\+postlogin$/a session    optional     pam_gnome_keyring.so auto_start' \
     /etc/pam.d/login
 fi
+
+mkdir -p "$HOME/.local/share/keyrings"
+printf 'login' > "$HOME/.local/share/keyrings/default"
 
 gsettings set org.gnome.desktop.interface color-scheme 'prefer-dark' || true
 gsettings set org.gnome.desktop.interface gtk-theme 'adw-gtk3-dark' || true

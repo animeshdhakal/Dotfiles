@@ -1,31 +1,37 @@
 # Dotfiles
 
-My configuration files. The repo root holds the macOS setup; Linux Mint lives
-in its own folder.
+My configuration files. The repo root holds the Aurora (Linux/Sway) setup;
+macOS and Linux Mint live in their own folders.
 
 ```
-Dotfiles/
-├── .config/          # macOS configs (nvim, ghostty, btop, yazi, yabai, skhd, ...)
-├── .zshrc
-├── .zprofile
-├── .zshenv
-├── .profile
-├── .tcshrc
+dotfiles/
+├── .bin/             # Aurora scripts (audio-menu, power-menu, toggle-mirror)
+├── .config/          # Aurora configs (sway, waybar, foot, fuzzel, dunst, ...)
 ├── .tmux.conf
-├── cp-files.sh       # macOS backup script
+├── .zprofile
+├── .zshrc
+├── setup.sh          # Aurora setup script
+├── macos/            # macOS configs (nvim, ghostty, btop, yazi, yabai, skhd, ...)
 └── mint/             # Linux Mint setup (i3, zathura, nvim, tmux, wezterm, ...)
 ```
 
 The root mirrors `$HOME`, so `.zshrc` belongs at `~/.zshrc` and
-`.config/nvim/init.lua` at `~/.config/nvim/init.lua`.
+`.config/sway/config` at `~/.config/sway/config`.
+
+## Setting up Aurora
+
+```sh
+cd ~/dotfiles
+./setup.sh
+```
 
 ## Backing up this machine
 
 ### macOS
 
 ```sh
-cd ~/Dotfiles
-./cp-files.sh          # copy configs from $HOME into the repo root
+cd ~/dotfiles/macos
+./cp-files.sh          # copy configs from $HOME into macos/
 ./cp-files.sh --push   # copy, commit and push in one go
 ```
 
@@ -37,7 +43,7 @@ skips machine-local state and secrets such as `.DS_Store`, `service.json` and
 ### Linux Mint
 
 ```sh
-cd ~/Dotfiles/mint
+cd ~/dotfiles/mint
 ./cp-files.sh
 ```
 
@@ -48,8 +54,8 @@ Run it from inside `mint/` so the relative `./.config` targets land in the repo.
 Copy the files back into place from the matching folder, e.g.
 
 ```sh
-cp -r ~/Dotfiles/. ~/        # macOS
-cp -r ~/Dotfiles/mint/. ~/   # Linux Mint
+cp -r ~/dotfiles/macos/. ~/  # macOS
+cp -r ~/dotfiles/mint/. ~/   # Linux Mint
 ```
 
 Review the contents before running anything, then restart your shell/apps.

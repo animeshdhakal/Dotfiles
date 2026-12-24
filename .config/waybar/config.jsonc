@@ -11,6 +11,9 @@
     "modules-center": [],
     "modules-right": [
         "tray",
+        "cpu",
+        "memory",
+        "temperature",
         "pulseaudio",
         "backlight",
         "network",
@@ -31,6 +34,26 @@
 
     "sway/mode": {
         "format": "[{}]"
+    },
+
+    "cpu": {
+        "interval": 2,
+        "format": " {usage}%"
+    },
+
+    "memory": {
+        "interval": 5,
+        "format": " {percentage}%",
+        "tooltip-format": "{used:0.1f}G / {total:0.1f}G used\nSwap: {swapUsed:0.1f}G / {swapTotal:0.1f}G"
+    },
+
+    "temperature": {
+        "thermal-zone": 1,
+        "critical-threshold": 85,
+        "interval": 5,
+        "format": "{icon} {temperatureC}°C",
+        "format-icons": ["", "", "", "", ""],
+        "tooltip-format": "SoC Die: {temperatureC}°C"
     },
 
     "pulseaudio": {
