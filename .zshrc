@@ -7,10 +7,11 @@ setopt HIST_IGNORE_DUPS
 setopt HIST_IGNORE_SPACE
 setopt HIST_EXPIRE_DUPS_FIRST
 
-export EDITOR="nvim"
-export VISUAL="nvim"
+export EDITOR="ms"
+export VISUAL="ms"
 export MANPAGER="sh -c 'col -bx | bat -l man -p'"
 export VIRTUAL_ENV_DISABLE_PROMPT=1
+export CHROME_BIN="$HOME/.cache/ms-playwright/chromium-1228/chrome-linux/chrome"
 
 # Tokyo Night Storm palette for nmtui / libnewt (matches foot.ini)
 export NEWT_COLORS="\
@@ -72,12 +73,13 @@ zplugin-update() {
 
 function zvm_after_init() {
   source <(fzf --zsh)
-  eval "$(starship init zsh)"
 }
 
+_zplugin_load jeffreytse zsh-vi-mode
 _zplugin_load zsh-users zsh-autosuggestions
 _zplugin_load zdharma-continuum fast-syntax-highlighting
-_zplugin_load jeffreytse zsh-vi-mode
+
+eval "$(starship init zsh)"
 
 
 function y() {

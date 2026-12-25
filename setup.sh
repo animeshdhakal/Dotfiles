@@ -23,7 +23,27 @@ mkdir -p "$HOME/.local/share/fonts/JetBrainsMonoNerdFont"
 curl -fsSL https://github.com/ryanoasis/nerd-fonts/releases/latest/download/JetBrainsMono.zip -o /tmp/JetBrainsMono.zip
 unzip -oq /tmp/JetBrainsMono.zip -d "$HOME/.local/share/fonts/JetBrainsMonoNerdFont"
 rm -f /tmp/JetBrainsMono.zip
+# CBDT bitmap NotoColorEmoji so fuzzel/foot (fcft) render color emojis instead of Fedora's COLRv1 font
+curl -fsSL "https://raw.githubusercontent.com/googlefonts/noto-emoji/v2.047/fonts/NotoColorEmoji.ttf" -o "$HOME/.local/share/fonts/NotoColorEmoji.ttf"
 fc-cache -f
+
+# Build Unicode emoji list for ~/.bin/emoji-menu (Super + .)
+mkdir -p "$HOME/.local/share"
+curl -fsSL "https://unicode.org/Public/emoji/latest/emoji-test.txt" | python3 -c '
+import os, sys
+out = []
+group = ""
+for line in sys.stdin:
+    if line.startswith("# group:"):
+        group = line.split(":", 1)[1].strip().lower()
+    elif "; fully-qualified" in line and "#" in line:
+        parts = line.split("#", 1)[1].strip().split(" ", 2)
+        if len(parts) >= 3:
+            out.append(f"{parts[0]}  {parts[2]} ({group})")
+dest = os.path.expanduser("~/.local/share/emojis.txt")
+with open(dest, "w", encoding="utf-8") as f:
+    f.write("\n".join(out) + "\n")
+'
 
 curl -fsSL https://antigravity.google/cli/install.sh | bash
 curl -fsSL https://mitos.computer/install.sh | sh
@@ -60,7 +80,7 @@ mkdir -p "$HOME/cloud" "$HOME/Pictures/Screenshots" "$HOME/Pictures/Wallpapers" 
 cp -a "$SCRIPT_DIR/.zshrc" "$SCRIPT_DIR/.zprofile" "$SCRIPT_DIR/.tmux.conf" "$HOME/"
 cp -a "$SCRIPT_DIR/.bin/." "$HOME/.bin/"
 cp -a "$SCRIPT_DIR/.config/." "$HOME/.config/"
-chmod +x "$HOME/.bin/power-menu" "$HOME/.bin/toggle-mirror" "$HOME/.bin/audio-menu"
+chmod +x "$HOME/.bin/power-menu" "$HOME/.bin/toggle-mirror" "$HOME/.bin/audio-menu" "$HOME/.bin/emoji-menu"
 
 sudo systemctl enable --now docker.service
 sudo usermod -aG docker "$USER"

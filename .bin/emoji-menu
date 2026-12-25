@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+emoji_file="$HOME/.local/share/emojis.txt"
+if [ ! -f "$emoji_file" ]; then
+  command -v notify-send >/dev/null 2>&1 && notify-send "Emoji menu" "Missing $emoji_file"
+  exit 1
+fi
+
+choice="$(fuzzel --dmenu --prompt="Emoji: " --width=56 --lines=12 --font="Adwaita Mono:size=11,Noto Color Emoji:size=11" < "$emoji_file" || true)"
+[ -n "$choice" ] || exit 0
+
+emoji="${choice%%  *}"
+printf '%s' "$emoji" | wl-copy

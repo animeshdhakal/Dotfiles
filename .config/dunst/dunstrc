@@ -7,7 +7,7 @@ corner_radius = 0
 padding = 10
 horizontal_padding = 12
 gap_size = 6
-offset = (10, 48)
+offset = (10, 10)
 width = 300
 notification_limit = 5
 
@@ -26,3 +26,7 @@ background = "#111111"
 foreground = "#f5f5f5"
 frame_color = "#d4d4d4"
 timeout = 0
+
+[play_sound]
+summary = "*"
+script = /home/animesh/.config/dunst/play-sound.sh

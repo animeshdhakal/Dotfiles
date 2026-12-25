@@ -1,5 +1,5 @@
 xwayland enable
-output * bg ~/Pictures/Wallpapers/background.JPG fill
+output * bg ~/Pictures/Wallpapers/background.jpg fill
 
 exec dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP=sway DISPLAY SWAYSOCK && systemctl --user start sway-session.target
 exec /usr/libexec/polkit-mate-authentication-agent-1
@@ -66,6 +66,7 @@ bindsym $mod+Escape exec swaylock -f -c 000000
 bindsym $mod+Shift+p exec ~/.bin/power-menu
 bindsym $mod+Shift+a exec ~/.bin/audio-menu
 bindsym $mod+Shift+v exec cliphist list | fuzzel --dmenu --prompt="Clipboard: " | cliphist decode | wl-copy
+bindsym $mod+period exec ~/.bin/emoji-menu
 bindsym $mod+Shift+s exec mkdir -p ~/Pictures/Screenshots && f=~/Pictures/Screenshots/shot-$(date +%Y-%m-%d_%H-%M-%S).png && grim -g "$(slurp)" - | tee "$f" | wl-copy
 bindsym $mod+Ctrl+s exec mkdir -p ~/Pictures/Screenshots && f=~/Pictures/Screenshots/shot-$(date +%Y-%m-%d_%H-%M-%S).png && grim - | tee "$f" | wl-copy
 floating_modifier $mod normal
