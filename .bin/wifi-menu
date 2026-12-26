@@ -1,0 +1,176 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+notify() {
+  if command -v notify-send >/dev/null 2>&1; then
+    notify-send "Wi-Fi" "$1"
+  fi
+}
+
+parse_nmcli_terse() {
+  python3 -c '
+import sys
+
+def split_terse(line):
+    fields = []
+    cur = []
+    esc = False
+    for ch in line.rstrip("\n"):
+        if esc:
+            cur.append(ch)
+            esc = False
+        elif ch == "\\":
+            esc = True
+        elif ch == ":":
+            fields.append("".join(cur))
+            cur = []
+        else:
+            cur.append(ch)
+    fields.append("".join(cur))
+    return fields
+
+mode = sys.argv[1]
+if mode == "saved":
+    for line in sys.stdin:
+        parts = split_terse(line)
+        if len(parts) >= 2 and parts[1] == "802-11-wireless":
+            print(parts[0])
+elif mode == "list":
+    best = {}
+    for line in sys.stdin:
+        parts = split_terse(line)
+        if len(parts) < 4:
+            continue
+        active, signal, sec, ssid = parts[0] == "yes", parts[1], parts[2], ":".join(parts[3:])
+        if not ssid:
+            continue
+        try:
+            sig = int(signal)
+        except ValueError:
+            sig = 0
+        prev = best.get(ssid)
+        if prev is None or (active and not prev[0]) or (active == prev[0] and sig > prev[1]):
+            best[ssid] = (active, sig, sec or "Open")
+    rows = sorted(best.items(), key=lambda kv: (not kv[1][0], -kv[1][1], kv[0].lower()))
+    for ssid, (active, sig, sec) in rows:
+        mark = "* " if active else "  "
+        print(f"{mark}{ssid}\t{sig}%  {sec}")
+' "$1"
+}
+
+show_menu() {
+  local rescan_flag="${1:-no}"
+  local wifi_state
+  wifi_state="$(nmcli radio wifi 2>/dev/null || echo disabled)"
+
+  local entries=()
+  if [ "$wifi_state" != "enabled" ]; then
+    entries+=("Toggle Wi-Fi: ON")
+  else
+    entries+=("Rescan Wi-Fi")
+    entries+=("Toggle Wi-Fi: OFF")
+    local list_out
+    if [ "$rescan_flag" = "yes" ]; then
+      notify "Scanning for networks..."
+      list_out="$(nmcli -t -f ACTIVE,SIGNAL,SECURITY,SSID device wifi list --rescan yes 2>/dev/null || true)"
+    else
+      list_out="$(nmcli -t -f ACTIVE,SIGNAL,SECURITY,SSID device wifi list --rescan no 2>/dev/null || true)"
+    fi
+    while IFS=$'\t' read -r label meta; do
+      [ -n "$label" ] || continue
+      entries+=("${label}  (${meta})")
+    done < <(printf '%s\n' "$list_out" | parse_nmcli_terse list)
+  fi
+
+  local lines="${#entries[@]}"
+  [ "$lines" -gt 12 ] && lines=12
+  [ "$lines" -lt 1 ] && lines=1
+
+  local choice
+  choice="$(printf '%s\n' "${entries[@]}" | fuzzel --dmenu --prompt="Wi-Fi: " --width=48 --lines="$lines" || true)"
+  [ -n "$choice" ] || exit 0
+
+  case "$choice" in
+    "Toggle Wi-Fi: ON")
+      nmcli radio wifi on
+      notify "Wi-Fi enabled"
+      exit 0
+      ;;
+    "Toggle Wi-Fi: OFF")
+      nmcli radio wifi off
+      notify "Wi-Fi disabled"
+      exit 0
+      ;;
+    "Rescan Wi-Fi")
+      show_menu yes
+      exit 0
+      ;;
+  esac
+
+  local is_active=0
+  local stripped="$choice"
+  if [[ "$stripped" == "* "* ]]; then
+    is_active=1
+    stripped="${stripped#\* }"
+  elif [[ "$stripped" == "  "* ]]; then
+    stripped="${stripped#  }"
+  fi
+
+  local ssid sec
+  ssid="${stripped%  (*)}"
+  sec="${stripped##*  (}"
+  sec="${sec%)}"
+
+  if [ "$is_active" -eq 1 ]; then
+    local action
+    action="$(printf 'Disconnect\nForget\nBack\n' | fuzzel --dmenu --prompt="${ssid}: " --lines=3 || true)"
+    case "$action" in
+      Disconnect)
+        nmcli connection down "$ssid" && notify "Disconnected from $ssid" || notify "Failed to disconnect from $ssid"
+        ;;
+      Forget)
+        nmcli connection delete "$ssid" && notify "Forgot $ssid" || notify "Failed to forget $ssid"
+        ;;
+      Back)
+        show_menu no
+        ;;
+    esac
+    exit 0
+  fi
+
+  local is_saved=0
+  if nmcli -t -f NAME,TYPE connection show 2>/dev/null | parse_nmcli_terse saved | grep -Fxq "$ssid"; then
+    is_saved=1
+  fi
+
+  if [ "$is_saved" -eq 1 ]; then
+    if nmcli connection up "$ssid" >/dev/null 2>&1; then
+      notify "Connected to $ssid"
+    else
+      notify "Failed to connect to $ssid"
+      exit 1
+    fi
+    exit 0
+  fi
+
+  if [[ "$sec" == *Open* ]]; then
+    if nmcli device wifi connect "$ssid" >/dev/null 2>&1; then
+      notify "Connected to $ssid"
+    else
+      notify "Failed to connect to $ssid"
+      exit 1
+    fi
+  else
+    local pw
+    pw="$(fuzzel --dmenu --password --prompt="Password ($ssid): " --width=44 --lines=0 </dev/null || true)"
+    [ -n "$pw" ] || exit 0
+    if nmcli device wifi connect "$ssid" password "$pw" >/dev/null 2>&1; then
+      notify "Connected to $ssid"
+    else
+      notify "Failed to connect to $ssid"
+      exit 1
+    fi
+  fi
+}
+
+show_menu no

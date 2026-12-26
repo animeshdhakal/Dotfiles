@@ -8,7 +8,7 @@ sudo dnf copr enable -y atim/starship
 sudo dnf copr enable -y lihaohong/yazi
 
 sudo dnf install -y --allowerasing \
-  sway sway-config-minimal swaybg swayidle swaylock xorg-x11-server-Xwayland \
+  sway sway-config-upstream swaybg swayidle swaylock xorg-x11-server-Xwayland \
   waybar foot fuzzel dunst \
   wl-clipboard cliphist grim slurp brightnessctl wl-mirror playerctl \
   xdg-desktop-portal xdg-desktop-portal-gtk xdg-desktop-portal-wlr polkit \
@@ -17,6 +17,7 @@ sudo dnf install -y --allowerasing \
   helium-bin \
   zsh jetbrains-mono-fonts google-noto-color-emoji-fonts starship tmux ripgrep fd-find zoxide bat eza trash-cli fzf yazi \
   git neovim btop rclone wireguard-tools unzip \
+  zathura zathura-pdf-mupdf zathura-cb zathura-zsh-completion imv \
   docker-ce docker-cli docker-compose docker-buildx
 
 mkdir -p "$HOME/.local/share/fonts/JetBrainsMonoNerdFont"
@@ -77,7 +78,7 @@ if command -v aurora-speaker-upgrade >/dev/null 2>&1; then
 fi
 
 mkdir -p "$HOME/cloud" "$HOME/Pictures/Screenshots" "$HOME/Pictures/Wallpapers" "$HOME/.bin" "$HOME/.config"
-cp -a "$SCRIPT_DIR/.zshrc" "$SCRIPT_DIR/.zprofile" "$SCRIPT_DIR/.tmux.conf" "$HOME/"
+cp -a "$SCRIPT_DIR/.zshrc" "$SCRIPT_DIR/.tmux.conf" "$HOME/"
 cp -a "$SCRIPT_DIR/.bin/." "$HOME/.bin/"
 cp -a "$SCRIPT_DIR/.config/." "$HOME/.config/"
 chmod +x "$HOME/.bin/power-menu" "$HOME/.bin/toggle-mirror" "$HOME/.bin/audio-menu" "$HOME/.bin/emoji-menu"
@@ -94,6 +95,10 @@ if [ -f /etc/pam.d/login ] && ! grep -q 'pam_gnome_keyring.so' /etc/pam.d/login;
     -e '/^auth[[:space:]]\+include[[:space:]]\+postlogin$/a auth       optional     pam_gnome_keyring.so' \
     -e '/^session[[:space:]]\+include[[:space:]]\+postlogin$/a session    optional     pam_gnome_keyring.so auto_start' \
     /etc/pam.d/login
+fi
+
+if [ -f /etc/pam.d/swaylock ] && ! grep -q 'pam_fprintd.so' /etc/pam.d/swaylock; then
+  sudo sed -i '/^auth[[:space:]]\+include[[:space:]]\+login$/i auth sufficient pam_fprintd.so' /etc/pam.d/swaylock
 fi
 
 mkdir -p "$HOME/.local/share/keyrings"

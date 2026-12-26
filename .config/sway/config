@@ -35,11 +35,12 @@ smart_borders on
 
 exec_always sh -c 'pgrep -fx "wl-paste --type text --watch cliphist store" >/dev/null || wl-paste --type text --watch cliphist store'
 exec_always sh -c 'pgrep -fx "wl-paste --type image --watch cliphist store" >/dev/null || wl-paste --type image --watch cliphist store'
+exec_always sh -c 'pgrep -x neru >/dev/null || "$HOME/.local/bin/neru" launch'
 
 exec swayidle -w \
-    timeout 300 'swaylock -f -c 000000' \
-    timeout 600 'swaymsg "output * power off"' resume 'swaymsg "output * power on"' \
-    before-sleep 'swaylock -f -c 000000'
+    timeout 300 'swaylock -f -c 111111' \
+    timeout 600 'brightnessctl -d apple-panel-bl -s set 0' resume 'brightnessctl -d apple-panel-bl -r' \
+    before-sleep 'pgrep -x swaylock >/dev/null || swaylock -f -c 111111'
 
 input type:keyboard {
     xkb_options caps:escape
@@ -62,7 +63,6 @@ input type:pointer {
 bindsym $mod+Return exec $term
 bindsym $mod+q kill
 bindsym $mod+space exec $menu
-bindsym $mod+Escape exec swaylock -f -c 000000
 bindsym $mod+Shift+p exec ~/.bin/power-menu
 bindsym $mod+Shift+a exec ~/.bin/audio-menu
 bindsym $mod+Shift+v exec cliphist list | fuzzel --dmenu --prompt="Clipboard: " | cliphist decode | wl-copy
@@ -86,6 +86,10 @@ bindsym $mod+Shift+$right move right
 bindsym $mod+o focus output right
 bindsym $mod+Shift+o move container to output right; focus output right
 bindsym $mod+Ctrl+o move workspace to output right
+
+bindsym $mod+u exec ~/.local/bin/neru recursive_grid --toggle
+bindsym $mod+i exec ~/.local/bin/neru scroll --toggle
+bindsym $mod+y exec ~/.local/bin/neru hints --action left_click --exit-on-unmatched --toggle
 
 workspace number 1 output eDP-1
 workspace number 2 output eDP-1
@@ -158,7 +162,7 @@ bindsym --locked XF86AudioLowerVolume exec wpctl set-volume @DEFAULT_AUDIO_SINK@
 bindsym --locked XF86AudioMute exec wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle
 bindsym --locked XF86AudioMicMute exec wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle
 bindsym --locked XF86MonBrightnessUp exec brightnessctl -d apple-panel-bl set +5
-bindsym --locked XF86MonBrightnessDown exec brightnessctl -d apple-panel-bl set 5-
+bindsym --locked XF86MonBrightnessDown exec brightnessctl -d apple-panel-bl -n 1 set 5-
 bindsym --locked XF86KbdBrightnessUp exec brightnessctl -d kbd_backlight set +10%
 bindsym --locked XF86KbdBrightnessDown exec brightnessctl -d kbd_backlight set 10%-
 bindsym --locked XF86AudioPlay exec playerctl play-pause

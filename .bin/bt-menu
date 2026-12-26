@@ -1,0 +1,105 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+notify() {
+  if command -v notify-send >/dev/null 2>&1; then
+    notify-send "Bluetooth" "$1"
+  fi
+}
+
+show_menu() {
+  local powered
+  powered="$(bluetoothctl show 2>/dev/null | awk -F': ' '/Powered:/{print $2; exit}' || echo no)"
+
+  local entries=()
+  if [ "$powered" != "yes" ]; then
+    entries+=("Toggle Bluetooth: ON")
+  else
+    entries+=("Scan (10s)")
+    entries+=("Toggle Bluetooth: OFF")
+
+    while IFS= read -r line; do
+      [ -n "$line" ] || continue
+      local mac name info connected paired tag mark
+      mac="$(printf '%s\n' "$line" | awk '{print $2}')"
+      name="$(printf '%s\n' "$line" | cut -d' ' -f3-)"
+      [ -n "$mac" ] || continue
+      info="$(bluetoothctl info "$mac" 2>/dev/null || true)"
+      connected="$(printf '%s\n' "$info" | awk -F': ' '/Connected:/{print $2; exit}')"
+      paired="$(printf '%s\n' "$info" | awk -F': ' '/Paired:/{print $2; exit}')"
+      if [ "$connected" = "yes" ]; then
+        mark="* "
+        tag="connected"
+      elif [ "$paired" = "yes" ]; then
+        mark="  "
+        tag="paired"
+      else
+        mark="  "
+        tag="unpaired"
+      fi
+      entries+=("${mark}${name}  [${tag}]  (${mac})")
+    done < <(bluetoothctl devices 2>/dev/null || true)
+  fi
+
+  local lines="${#entries[@]}"
+  [ "$lines" -gt 12 ] && lines=12
+  [ "$lines" -lt 1 ] && lines=1
+
+  local choice
+  choice="$(printf '%s\n' "${entries[@]}" | fuzzel --dmenu --prompt="Bluetooth: " --width=52 --lines="$lines" || true)"
+  [ -n "$choice" ] || exit 0
+
+  case "$choice" in
+    "Toggle Bluetooth: ON")
+      bluetoothctl power on >/dev/null && notify "Bluetooth enabled" || notify "Failed to enable Bluetooth"
+      exit 0
+      ;;
+    "Toggle Bluetooth: OFF")
+      bluetoothctl power off >/dev/null && notify "Bluetooth disabled" || notify "Failed to disable Bluetooth"
+      exit 0
+      ;;
+    "Scan (10s)")
+      notify "Scanning for devices (10s)..."
+      bluetoothctl --timeout 10 scan on >/dev/null 2>&1 || true
+      show_menu
+      exit 0
+      ;;
+  esac
+
+  local mac name tag
+  mac="$(printf '%s\n' "$choice" | sed -n 's/.*(\([0-9A-Fa-f:]\{17\}\))$/\1/p')"
+  [ -n "$mac" ] || exit 0
+  name="$(printf '%s\n' "$choice" | sed -e 's/^[* ] //' -e 's/  \[[^]]*\]  ([0-9A-Fa-f:]\{17\})$//')"
+  tag="$(printf '%s\n' "$choice" | sed -n 's/.*  \[\([^]]*\)\]  ([0-9A-Fa-f:]\{17\})$/\1/p')"
+
+  case "$tag" in
+    connected)
+      if bluetoothctl disconnect "$mac" >/dev/null 2>&1; then
+        notify "Disconnected from $name"
+      else
+        notify "Failed to disconnect from $name"
+        exit 1
+      fi
+      ;;
+    paired)
+      if bluetoothctl connect "$mac" >/dev/null 2>&1; then
+        notify "Connected to $name"
+      else
+        notify "Failed to connect to $name"
+        exit 1
+      fi
+      ;;
+    *)
+      if bluetoothctl pair "$mac" >/dev/null 2>&1 \
+        && bluetoothctl trust "$mac" >/dev/null 2>&1 \
+        && bluetoothctl connect "$mac" >/dev/null 2>&1; then
+        notify "Paired & connected to $name"
+      else
+        notify "Failed to pair/connect $name"
+        exit 1
+      fi
+      ;;
+  esac
+}
+
+show_menu
