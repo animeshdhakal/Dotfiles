@@ -18,6 +18,7 @@ sudo dnf install -y --allowerasing \
   zsh jetbrains-mono-fonts google-noto-color-emoji-fonts starship tmux ripgrep fd-find zoxide bat eza trash-cli fzf yazi \
   git neovim btop rclone wireguard-tools unzip \
   zathura zathura-pdf-mupdf zathura-cb zathura-zsh-completion imv \
+  clang-tools-extra \
   meson ninja-build wayland-devel wayland-protocols-devel libxkbcommon-devel cairo-devel \
   docker-ce docker-cli docker-compose docker-buildx
 
@@ -52,6 +53,38 @@ curl -fsSL https://mitos.computer/install.sh | sh
 curl -fsSL https://astral.sh/uv/install.sh | sh
 curl -fsSL https://bun.sh/install | bash
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
+
+# Mitos LSPs & formatters (no npm)
+export PATH="$HOME/.local/bin:$HOME/.bun/bin:$HOME/.cargo/bin:$PATH"
+rustup component add rust-analyzer || true
+uv tool install ty || true
+uv tool install ruff || true
+bun install -g \
+  typescript typescript-language-server \
+  vscode-langservers-extracted yaml-language-server bash-language-server \
+  @imc-trading/svlangserver
+
+tmp_lsp="$(mktemp -d)"
+verible_tag="$(curl -fsSL https://api.github.com/repos/chipsalliance/verible/releases/latest | python3 -c 'import sys,json; print(json.load(sys.stdin)["tag_name"])')"
+curl -fsSL -o "$tmp_lsp/verible.tar.gz" "https://github.com/chipsalliance/verible/releases/download/${verible_tag}/verible-${verible_tag}-linux-static-arm64.tar.gz"
+tar -xzf "$tmp_lsp/verible.tar.gz" -C "$tmp_lsp"
+install -m 0755 "$tmp_lsp"/verible-*/bin/verible-verilog-{ls,format,lint} "$HOME/.local/bin/"
+
+curl -fsSL -o "$tmp_lsp/texlab.tar.gz" "https://github.com/latex-lsp/texlab/releases/latest/download/texlab-aarch64-linux.tar.gz"
+tar -xzf "$tmp_lsp/texlab.tar.gz" -C "$tmp_lsp"
+install -m 0755 "$tmp_lsp/texlab" "$HOME/.local/bin/"
+
+curl -fsSL -o "$tmp_lsp/tex-fmt.tar.gz" "https://github.com/WGUNDERWOOD/tex-fmt/releases/latest/download/tex-fmt-aarch64-linux.tar.gz"
+tar -xzf "$tmp_lsp/tex-fmt.tar.gz" -C "$tmp_lsp"
+install -m 0755 "$tmp_lsp/tex-fmt" "$HOME/.local/bin/"
+
+curl -fsSL -o "$tmp_lsp/taplo.gz" "https://github.com/tamasfe/taplo/releases/latest/download/taplo-linux-aarch64.gz"
+gunzip "$tmp_lsp/taplo.gz"
+install -m 0755 "$tmp_lsp/taplo" "$HOME/.local/bin/"
+
+curl -fsSL -o "$HOME/.local/bin/marksman" "https://github.com/artempyanykh/marksman/releases/latest/download/marksman-linux-arm64"
+chmod 0755 "$HOME/.local/bin/marksman"
+rm -rf "$tmp_lsp"
 
 mkdir -p "$HOME/.local/src"
 if [ ! -d "$HOME/.local/src/wl-kbptr" ]; then

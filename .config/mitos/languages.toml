@@ -1,0 +1,107 @@
+# ==============================================================================
+# SystemVerilog / Verilog
+# ==============================================================================
+[[language]]
+name = "systemverilog"
+file-types = ["sv", "svh"]
+language-servers = ["svlangserver", "verible-verilog-ls"]
+formatter = { command = "verible-verilog-format", args = ["-"] }
+auto-format = true
+
+[[language]]
+name = "verilog"
+file-types = ["v", "vh"]
+language-servers = ["verible-verilog-ls"]
+formatter = { command = "verible-verilog-format", args = ["-"] }
+auto-format = true
+
+[language-server.svlangserver]
+command = "svlangserver"
+
+[language-server.verible-verilog-ls]
+command = "verible-verilog-ls"
+
+# ==============================================================================
+# LaTeX (texlab + tectonic + zathura + tex-fmt)
+# ==============================================================================
+[[language]]
+name = "latex"
+language-servers = ["texlab"]
+formatter = { command = "tex-fmt", args = ["--stdin"] }
+auto-format = true
+
+[language-server.texlab]
+command = "texlab"
+
+[language-server.texlab.config.texlab.build]
+executable = "tectonic"
+args = ["-X", "compile", "%f", "--synctex", "--keep-logs", "--keep-intermediates"]
+onSave = true
+forwardSearchAfter = false
+
+[language-server.texlab.config.texlab.forwardSearch]
+executable = "zathura"
+args = ["--synctex-forward", "%l:1:%f", "%p"]
+
+[language-server.texlab.config.texlab.chktex]
+onOpenAndSave = true
+onEdit = false
+
+# ==============================================================================
+# Python (ty + ruff)
+# ==============================================================================
+[[language]]
+name = "python"
+language-servers = ["ty", "ruff"]
+auto-format = true
+
+# ==============================================================================
+# Auto-format on save for core languages
+# ==============================================================================
+[[language]]
+name = "rust"
+auto-format = true
+
+[[language]]
+name = "c"
+auto-format = true
+
+[[language]]
+name = "cpp"
+auto-format = true
+
+[[language]]
+name = "typescript"
+auto-format = true
+
+[[language]]
+name = "tsx"
+auto-format = true
+
+[[language]]
+name = "javascript"
+auto-format = true
+
+[[language]]
+name = "json"
+auto-format = true
+
+[[language]]
+name = "yaml"
+auto-format = true
+
+[[language]]
+name = "toml"
+auto-format = true
+
+[[language]]
+name = "html"
+auto-format = true
+
+[[language]]
+name = "css"
+auto-format = true
+
+[[language]]
+name = "bash"
+auto-format = true

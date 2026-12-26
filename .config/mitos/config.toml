@@ -1,0 +1,75 @@
+theme = "tokyonight_storm"
+
+[editor]
+line-number = "relative"
+idle-timeout = 100
+
+[terminal]
+true-color = true
+
+[editor.mouse]
+enable = true
+
+[editor.cursor]
+highlight-line = true
+
+[editor.cursor.shape]
+insert = "bar"
+normal = "block"
+select = "underline"
+
+[editor.completion]
+trigger-length = 1
+preview-insert = true
+replace = true
+
+[editor.format]
+on-save = true
+
+[editor.bufferline]
+show = "multiple"
+
+[editor.auto-pairs]
+enable = true
+
+[editor.lsp]
+enable = true
+
+[editor.lsp.progress]
+enable = true
+
+[editor.lsp.messages]
+enable = true
+
+[editor.lsp.signature-help]
+auto-trigger = true
+show-documentation = true
+
+[editor.lsp.inlay-hints]
+enable = true
+
+[editor.indent-guides]
+render = true
+character = "▏"
+skip-levels = 1
+
+[editor.file-picker]
+hidden = false
+
+[editor.soft-wrap]
+enable = true
+
+[editor.statusline]
+left = ["mode", "spinner", "file-name", "read-only-indicator", "file-modification-indicator"]
+right = ["diagnostics", "selections", "position", "position-percentage", "file-encoding", "file-type"]
+mode.normal = "NORMAL"
+mode.insert = "INSERT"
+mode.select = "SELECT"
+mode.color = true
+
+[editor.whitespace.render]
+space = "none"
+tab = "all"
+nbsp = "none"
+nnbsp = "none"
+newline = "none"

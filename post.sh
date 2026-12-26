@@ -9,4 +9,11 @@ sudo dnf remove \
   loupe mediawriter nautilus sushi orca papers papers-nautilus ptyxis \
   rygel showtime simple-scan snapshot yelp gnome-classic-session \
   libreoffice-calc libreoffice-emailmerge libreoffice-graphicfilter \
-  libreoffice-impress libreoffice-writer unoconv
+  libreoffice-impress libreoffice-writer unoconv \
+  gnome-tour gnome-initial-setup gnome-remote-desktop gnome-user-share \
+  gnome-browser-connector gnome-extensions-app \
+  gnome-shell-extension-background-logo gnome-color-manager \
+  gnome-epub-thumbnailer gnome-backgrounds fedora-workstation-backgrounds \
+  malcontent malcontent-control \
+  qemu-guest-agent spice-vdagent spice-webdavd \
+  ModemManager PackageKit-command-not-found
