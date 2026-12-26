@@ -18,6 +18,7 @@ sudo dnf install -y --allowerasing \
   zsh jetbrains-mono-fonts google-noto-color-emoji-fonts starship tmux ripgrep fd-find zoxide bat eza trash-cli fzf yazi \
   git neovim btop rclone wireguard-tools unzip \
   zathura zathura-pdf-mupdf zathura-cb zathura-zsh-completion imv \
+  meson ninja-build wayland-devel wayland-protocols-devel libxkbcommon-devel cairo-devel \
   docker-ce docker-cli docker-compose docker-buildx
 
 mkdir -p "$HOME/.local/share/fonts/JetBrainsMonoNerdFont"
@@ -51,6 +52,16 @@ curl -fsSL https://mitos.computer/install.sh | sh
 curl -fsSL https://astral.sh/uv/install.sh | sh
 curl -fsSL https://bun.sh/install | bash
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
+
+mkdir -p "$HOME/.local/src"
+if [ ! -d "$HOME/.local/src/wl-kbptr" ]; then
+  git clone --branch recursive-grid-scroll https://github.com/animeshdhakal/wl-kbptr.git "$HOME/.local/src/wl-kbptr"
+fi
+if [ ! -d "$HOME/.local/src/wl-kbptr/build" ]; then
+  meson setup "$HOME/.local/src/wl-kbptr/build" "$HOME/.local/src/wl-kbptr" -Dopencv=disabled -Dbuildtype=release --prefix="$HOME/.local"
+fi
+ninja -C "$HOME/.local/src/wl-kbptr/build"
+meson install -C "$HOME/.local/src/wl-kbptr/build"
 
 curl -fsSL "https://github.com/gelenmedya/rustyfiles/releases/latest/download/rustyfiles-linux-$(uname -m).rpm" -o /tmp/rustyfiles.rpm
 sudo dnf install -y /tmp/rustyfiles.rpm

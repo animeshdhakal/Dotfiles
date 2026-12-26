@@ -35,7 +35,6 @@ smart_borders on
 
 exec_always sh -c 'pgrep -fx "wl-paste --type text --watch cliphist store" >/dev/null || wl-paste --type text --watch cliphist store'
 exec_always sh -c 'pgrep -fx "wl-paste --type image --watch cliphist store" >/dev/null || wl-paste --type image --watch cliphist store'
-exec_always sh -c 'pgrep -x neru >/dev/null || "$HOME/.local/bin/neru" launch'
 
 exec swayidle -w \
     timeout 300 'swaylock -f -c 111111' \
@@ -87,9 +86,8 @@ bindsym $mod+o focus output right
 bindsym $mod+Shift+o move container to output right; focus output right
 bindsym $mod+Ctrl+o move workspace to output right
 
-bindsym $mod+u exec ~/.local/bin/neru recursive_grid --toggle
-bindsym $mod+i exec ~/.local/bin/neru scroll --toggle
-bindsym $mod+y exec ~/.local/bin/neru hints --action left_click --exit-on-unmatched --toggle
+bindsym $mod+u exec ~/.local/bin/wl-kbptr
+bindsym $mod+i exec ~/.local/bin/wl-kbptr -o modes=scroll
 
 workspace number 1 output eDP-1
 workspace number 2 output eDP-1

@@ -1,0 +1,55 @@
+# wl-kbptr configuration - Tokyo Night Storm Theme
+[general]
+# Home row keys: first 8 select bisect sub-areas, last 3 are left/right/middle click
+home_row_keys=qwerasdf123
+modes=tile
+cancellation_status_code=0
+
+[mode_tile]
+cols=5
+rows=5
+row_major=1
+recursive=1
+anim_duration_ms=100
+label_symbols=qwertasdfgcvbnmyuiophjkl;
+label_color=#00000000
+label_select_color=#00000000
+unselectable_bg_color=#1a1b2628
+selectable_bg_color=#00000000
+highlight_color=#7aa2f728
+selectable_border_color=#7aa2f7cc
+pointer_color=#ff9e64ee
+line_width=1.5
+label_font_family=JetBrains Mono
+label_font_size=8 45% 28
+
+[mode_bisect]
+label_color=#c0caf5ee
+label_font_size=18
+label_font_family=JetBrains Mono
+label_padding=12
+pointer_size=18
+pointer_color=#ff9e64ee
+unselectable_bg_color=#1a1b2633
+even_area_bg_color=#7aa2f71f
+even_area_border_color=#7aa2f799
+odd_area_bg_color=#bb9af71f
+odd_area_border_color=#bb9af799
+history_border_color=#7aa2f766
+
+[mode_split]
+pointer_size=18
+pointer_color=#ff9e64ee
+bg_color=#1a1b2633
+area_bg_color=#1f233588
+vertical_color=#7aa2f7cc
+horizontal_color=#bb9af7cc
+history_border_color=#7aa2f766
+
+[mode_click]
+button=left
+
+[mode_drag]
+start_marker_color=#ff9e64ee
+start_marker_size=8
+start_marker_shape=caret

@@ -44,9 +44,22 @@ tooltip label {
     background: #e5e5e5;
 }
 
-#mode {
+#mode,
+#custom-wl-kbptr {
     padding: 0 10px;
     color: #f5f5f5;
+}
+
+#custom-wl-kbptr.grid {
+    color: #7aa2f7;
+}
+
+#custom-wl-kbptr.scroll {
+    color: #bb9af7;
+}
+
+#custom-wl-kbptr.drag {
+    color: #f7768e;
 }
 
 #tray,

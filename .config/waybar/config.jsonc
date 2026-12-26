@@ -6,7 +6,8 @@
 
     "modules-left": [
         "sway/workspaces",
-        "sway/mode"
+        "sway/mode",
+        "custom/wl-kbptr"
     ],
     "modules-center": [],
     "modules-right": [
@@ -35,6 +36,13 @@
 
     "sway/mode": {
         "format": "[{}]"
+    },
+
+    "custom/wl-kbptr": {
+        "exec": "sh -c 'm=$(cat \"$XDG_RUNTIME_DIR/wl-kbptr-mode\" 2>/dev/null); case \"$m\" in grid) printf \"{\\\"text\\\":\\\"[GRID]\\\",\\\"class\\\":\\\"grid\\\"}\\n\";; grid-drag) printf \"{\\\"text\\\":\\\"[GRID DRAG]\\\",\\\"class\\\":\\\"drag\\\"}\\n\";; scroll) printf \"{\\\"text\\\":\\\"[SCROLL]\\\",\\\"class\\\":\\\"scroll\\\"}\\n\";; scroll-drag) printf \"{\\\"text\\\":\\\"[SCROLL DRAG]\\\",\\\"class\\\":\\\"drag\\\"}\\n\";; *) printf \"\\n\";; esac'",
+        "return-type": "json",
+        "signal": 8,
+        "interval": "once"
     },
 
     "cpu": {
