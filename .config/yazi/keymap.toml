@@ -1,0 +1,5 @@
+# Yazi keybindings
+[[mgr.prepend_keymap]]
+on   = "Y"
+run  = '''shell --orphan -- python3 -c 'import pathlib, subprocess, sys; uris = "".join(pathlib.Path(p).absolute().as_uri() + "\r\n" for p in sys.argv[1:]); uris and subprocess.run(["wl-copy", "-t", "text/uri-list"], input=uris.encode())' %s'''
+desc = "Copy selected files to clipboard (uri-list)"

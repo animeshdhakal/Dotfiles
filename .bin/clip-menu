@@ -1,0 +1,102 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Preview helper mode (invoked by fzf --preview)
+if [ "${1:-}" = "--preview" ]; then
+  entry="${2:-}"
+  [ -n "$entry" ] || exit 0
+  tmp="$(mktemp /tmp/clip-preview.XXXXXX)"
+  trap 'rm -f "$tmp"' EXIT
+
+  printf '%s' "$entry" | cliphist decode > "$tmp" 2>/dev/null || exit 0
+  mime="$(file -b --mime-type "$tmp" 2>/dev/null || echo application/octet-stream)"
+
+  case "$mime" in
+    image/*)
+      cols="${FZF_PREVIEW_COLUMNS:-60}"
+      rows="${FZF_PREVIEW_LINES:-24}"
+      max_h="$((rows > 3 ? rows - 2 : 4))"
+      if command -v chafa >/dev/null 2>&1; then
+        python3 - "$tmp" <<'PY'
+import sys
+from PIL import Image
+img = Image.open(sys.argv[1])
+print(f"{img.format or 'IMAGE'}  {img.width}x{img.height}  (Ctrl+O: open in imv)")
+PY
+        chafa -f sixels --polite=on --animate=off --size="${cols}x${max_h}" "$tmp"
+      else
+        python3 - "$tmp" "$cols" "$rows" <<'PY'
+import sys
+from PIL import Image
+
+path = sys.argv[1]
+max_w = max(8, int(sys.argv[2]))
+max_h = max(4, int(sys.argv[3]) - 2)
+
+img = Image.open(path)
+print(f"{img.format or 'IMAGE'}  {img.width}x{img.height}  (Ctrl+O: open in imv)")
+img = img.convert("RGB")
+
+# Fit inside max_w x (max_h * 2) preserving aspect ratio
+target_h = max_h * 2
+scale = min(max_w / img.width, target_h / img.height, 1.0)
+nw = max(1, int(img.width * scale))
+nh = max(2, int(img.height * scale))
+if nh % 2 == 1:
+    nh += 1
+img = img.resize((nw, nh), Image.Resampling.LANCZOS)
+px = img.load()
+
+for y in range(0, nh, 2):
+    row = []
+    for x in range(nw):
+        r1, g1, b1 = px[x, y]
+        if y + 1 < nh:
+            r2, g2, b2 = px[x, y + 1]
+        else:
+            r2, g2, b2 = r1, g1, b1
+        row.append(f"\x1b[38;2;{r1};{g1};{b1};48;2;{r2};{g2};{b2}m▀")
+    print("".join(row) + "\x1b[0m")
+PY
+      fi
+      ;;
+    *)
+      if command -v bat >/dev/null 2>&1; then
+        bat --color=always --style=plain --wrap=character --terminal-width="${FZF_PREVIEW_COLUMNS:-60}" "$tmp"
+      else
+        fold -s -w "${FZF_PREVIEW_COLUMNS:-60}" "$tmp"
+      fi
+      ;;
+  esac
+  exit 0
+fi
+
+# Open full image in imv (invoked via Ctrl+O)
+if [ "${1:-}" = "--open" ]; then
+  entry="${2:-}"
+  [ -n "$entry" ] || exit 0
+  tmp="$(mktemp /tmp/clip-open.XXXXXX.img)"
+  printf '%s' "$entry" | cliphist decode > "$tmp" 2>/dev/null || { rm -f "$tmp"; exit 0; }
+  nohup sh -c 'imv "$1"; rm -f "$1"' _ "$tmp" >/dev/null 2>&1 &
+  exit 0
+fi
+
+self="$HOME/.bin/clip-menu"
+selected="$(
+  cliphist list | fzf \
+    --prompt="Clipboard ❯ " \
+    --header="Enter: copy  |  C-o: open image  |  C-d: delete  |  Esc: quit" \
+    --delimiter=$'\t' \
+    --with-nth=2.. \
+    --no-sort \
+    --layout=reverse \
+    --preview="$self --preview {}" \
+    --preview-window="right,55%,wrap,border-left" \
+    --bind="ctrl-o:execute-silent($self --open {})" \
+    --bind="ctrl-d:execute-silent(printf '%s' {} | cliphist delete)+reload(cliphist list)" \
+    --color="bg:#24283b,bg+:#2e3c64,fg:#c0caf5,fg+:#c0caf5,hl:#7aa2f7,hl+:#7dcfff,info:#bb9af7,prompt:#7aa2f7,pointer:#ff9e64,marker:#9ece6a,spinner:#bb9af7,header:#565f89,border:#414868" \
+    || true
+)"
+
+[ -n "$selected" ] || exit 0
+printf '%s' "$selected" | cliphist decode | wl-copy

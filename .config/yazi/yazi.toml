@@ -1,0 +1,48 @@
+# Yazi configuration
+[mgr]
+ratio          = [1, 2, 5]
+sort_by        = "natural"
+sort_dir_first = true
+linemode       = "size"
+show_hidden    = true
+scrolloff      = 5
+show_symlink   = true
+
+[preview]
+wrap            = "yes"
+tab_size        = 2
+max_width       = 1600
+max_height      = 1600
+image_filter    = "triangle"
+image_quality   = 75
+
+[opener]
+edit = [
+  { run = '~/.local/bin/ms %s', desc = "Mitos", block = true, for = "unix" },
+]
+open = [
+  { run = 'xdg-open %s1', desc = "Open", for = "unix" },
+]
+image = [
+  { run = 'imv %s', desc = "imv", orphan = true, for = "unix" },
+]
+pdf = [
+  { run = 'zathura %s', desc = "Zathura", orphan = true, for = "unix" },
+  { run = 'flatpak run --file-forwarding ai.storyteller.pdfcraft @@ %s @@', desc = "PdfCraft", orphan = true, for = "unix" },
+]
+media = [
+  { run = 'flatpak run io.mpv.Mpv %s', desc = "mpv", orphan = true, for = "unix" },
+]
+
+[open]
+rules = [
+  { mime = "text/*", use = ["edit", "open"] },
+  { mime = "application/json", use = ["edit", "open"] },
+  { mime = "application/toml", use = ["edit", "open"] },
+  { mime = "application/x-shellscript", use = ["edit", "open"] },
+  { mime = "application/pdf", use = ["pdf", "open"] },
+  { mime = "image/*", use = ["image", "open"] },
+  { mime = "video/*", use = ["media", "open"] },
+  { mime = "audio/*", use = ["media", "open"] },
+  { url = "*", use = ["open", "edit"] },
+]

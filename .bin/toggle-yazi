@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+state="$(swaymsg -t get_tree | jq -r '([.. | objects | select(.app_id? == "yazi-float") | if .focused then "focused" else "exists" end][0]) // "none"')"
+
+case "$state" in
+  focused)
+    swaymsg -q '[app_id=yazi-float] move scratchpad'
+    ;;
+  exists)
+    swaymsg -q '[app_id=yazi-float] move container to workspace current, focus'
+    ;;
+  *)
+    pgrep -fx 'foot --app-id=yazi-float yazi' >/dev/null || exec foot --app-id=yazi-float yazi
+    ;;
+esac

@@ -4,8 +4,9 @@ Linux (Aurora Fedora Remix / Sway) configuration files. The repository root mirr
 
 ```
 dotfiles/
-├── .bin/             # Scripts (audio-menu, bt-menu, emoji-menu, power-menu, toggle-mirror, wifi-menu)
-├── .config/          # Configs (dunst, fontconfig, foot, fuzzel, starship, sway, systemd, waybar, xdg-desktop-portal)
+├── .bin/             # Scripts (audio-menu, bt-menu, clip-menu, emoji-menu, power-menu, toggle-mirror, toggle-yazi, wifi-menu)
+├── .config/          # Configs (dunst, fontconfig, foot, fuzzel, keyd, mitos, starship, sway, systemd, waybar, wl-kbptr, xdg-desktop-portal, yazi)
+├── greetd/           # greetd + tuigreet config, environments, and PAM config
 ├── .tmux.conf
 ├── .zshrc
 ├── post.sh           # Optional post-install cleanup script

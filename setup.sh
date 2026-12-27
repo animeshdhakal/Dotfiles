@@ -6,11 +6,12 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 sudo dnf copr enable -y imput/helium
 sudo dnf copr enable -y atim/starship
 sudo dnf copr enable -y lihaohong/yazi
+sudo dnf copr enable -y alternateved/keyd
 
 sudo dnf install -y --allowerasing \
-  sway sway-config-upstream swaybg swayidle swaylock xorg-x11-server-Xwayland \
+  sway sway-config-upstream swaybg swayidle swaylock \
   waybar foot fuzzel dunst \
-  wl-clipboard cliphist grim slurp brightnessctl wl-mirror playerctl \
+  wl-clipboard cliphist chafa grim slurp brightnessctl wl-mirror playerctl \
   xdg-desktop-portal xdg-desktop-portal-gtk xdg-desktop-portal-wlr polkit \
   mate-polkit gnome-keyring gnome-keyring-pam \
   adw-gtk3-theme \
@@ -18,7 +19,7 @@ sudo dnf install -y --allowerasing \
   zsh jetbrains-mono-fonts google-noto-color-emoji-fonts starship tmux ripgrep fd-find zoxide bat eza trash-cli fzf yazi \
   git neovim btop rclone wireguard-tools unzip \
   zathura zathura-pdf-mupdf zathura-cb zathura-zsh-completion imv \
-  clang-tools-extra \
+  clang-tools-extra greetd tuigreet keyd \
   meson ninja-build wayland-devel wayland-protocols-devel libxkbcommon-devel cairo-devel \
   docker-ce docker-cli docker-compose docker-buildx
 
@@ -100,11 +101,19 @@ curl -fsSL "https://github.com/gelenmedya/rustyfiles/releases/latest/download/ru
 sudo dnf install -y /tmp/rustyfiles.rpm
 rm -f /tmp/rustyfiles.rpm
 
+cryptomator_cli_tag="$(curl -fsSL https://api.github.com/repos/cryptomator/cli/releases/latest | python3 -c 'import sys,json; print(json.load(sys.stdin)["tag_name"])')"
+curl -fsSL "https://github.com/cryptomator/cli/releases/download/${cryptomator_cli_tag}/cryptomator-cli-${cryptomator_cli_tag}-linux-aarch64.zip" -o /tmp/cryptomator-cli.zip
+rm -rf "$HOME/.local/share/cryptomator-cli"
+unzip -oq /tmp/cryptomator-cli.zip -d "$HOME/.local/share"
+chmod +x "$HOME/.local/share/cryptomator-cli/bin/cryptomator-cli"
+ln -sf "$HOME/.local/share/cryptomator-cli/bin/cryptomator-cli" "$HOME/.local/bin/cryptomator-cli"
+rm -f /tmp/cryptomator-cli.zip
+
 flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
 flatpak install --user -y flathub org.onlyoffice.desktopeditors
-flatpak install --user -y flathub org.cryptomator.Cryptomator
 flatpak install --user -y flathub md.obsidian.Obsidian
 flatpak install --user -y flathub io.mpv.Mpv
+flatpak install --user -y flathub org.localsend.localsend_app
 flatpak remote-add --user --if-not-exists artcraft-oci https://getartcraft.com/artcraft-oci.flatpakrepo
 flatpak install --user -y artcraft-oci ai.storyteller.artcraft-launcher
 
@@ -125,7 +134,7 @@ mkdir -p "$HOME/cloud" "$HOME/Pictures/Screenshots" "$HOME/Pictures/Wallpapers" 
 cp -a "$SCRIPT_DIR/.zshrc" "$SCRIPT_DIR/.tmux.conf" "$HOME/"
 cp -a "$SCRIPT_DIR/.bin/." "$HOME/.bin/"
 cp -a "$SCRIPT_DIR/.config/." "$HOME/.config/"
-chmod +x "$HOME/.bin/power-menu" "$HOME/.bin/toggle-mirror" "$HOME/.bin/audio-menu" "$HOME/.bin/emoji-menu"
+chmod +x "$HOME/.bin/power-menu" "$HOME/.bin/toggle-mirror" "$HOME/.bin/toggle-yazi" "$HOME/.bin/audio-menu" "$HOME/.bin/emoji-menu" "$HOME/.bin/clip-menu"
 
 sudo systemctl enable --now docker.service
 sudo usermod -aG docker "$USER"
@@ -143,6 +152,29 @@ fi
 
 if [ -f /etc/pam.d/swaylock ] && ! grep -q 'pam_fprintd.so' /etc/pam.d/swaylock; then
   sudo sed -i '/^auth[[:space:]]\+include[[:space:]]\+login$/i auth sufficient pam_fprintd.so' /etc/pam.d/swaylock
+fi
+
+if [ -f "$SCRIPT_DIR/.config/keyd/default.conf" ]; then
+  sudo mkdir -p /etc/keyd
+  sudo install -m 0644 "$SCRIPT_DIR/.config/keyd/default.conf" /etc/keyd/default.conf
+  sudo systemctl enable --now keyd
+fi
+
+if [ -d "$SCRIPT_DIR/greetd" ]; then
+  sudo install -m 0644 \
+    "$SCRIPT_DIR/greetd/config.toml" \
+    "$SCRIPT_DIR/greetd/environments" \
+    /etc/greetd/
+  sudo install -m 0644 "$SCRIPT_DIR/greetd/pam-greetd" /etc/pam.d/greetd
+  guser=$(id -u greetd >/dev/null 2>&1 && echo greetd || echo greeter)
+  sudo sed -i "s/^user = .*/user = \"$guser\"/" /etc/greetd/config.toml
+  if [ -d /var/lib/greetd ] && [ ! -f /var/lib/greetd/tuigreet-lastuser ]; then
+    printf '%s' "$USER" | sudo tee /var/lib/greetd/tuigreet-lastuser >/dev/null
+    sudo chown "$guser:$guser" /var/lib/greetd/tuigreet-lastuser
+    sudo restorecon /var/lib/greetd/tuigreet-lastuser || true
+  fi
+  sudo systemctl disable gdm || true
+  sudo systemctl enable greetd
 fi
 
 mkdir -p "$HOME/.local/share/keyrings"

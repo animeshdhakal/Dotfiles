@@ -16,4 +16,6 @@ sudo dnf remove \
   gnome-epub-thumbnailer gnome-backgrounds fedora-workstation-backgrounds \
   malcontent malcontent-control \
   qemu-guest-agent spice-vdagent spice-webdavd \
-  ModemManager PackageKit-command-not-found
+  ModemManager PackageKit-command-not-found \
+  gdm gnome-shell gnome-session gnome-session-wayland-session \
+  gnome-settings-daemon

@@ -1,4 +1,4 @@
-xwayland enable
+xwayland disable
 output * bg ~/Pictures/Wallpapers/background.jpg fill
 
 exec dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP=sway DISPLAY SWAYSOCK && systemctl --user start sway-session.target
@@ -11,18 +11,11 @@ set $up k
 set $right l
 set $term foot
 set $menu fuzzel
-set $ext "Samsung Electric Company SAMSUNG 0x00000800"
 
 output eDP-1 {
     mode 3476x2256@120.001Hz
     scale 2
     pos 0 0
-}
-
-output $ext {
-    mode 1920x1080@60Hz
-    scale 1
-    pos 1738 0
 }
 
 bar {
@@ -32,6 +25,8 @@ bar {
 default_border pixel 2
 default_floating_border pixel 2
 smart_borders on
+for_window [app_id="clip-menu"] floating enable, resize set 1100 680, move position center
+for_window [app_id="yazi-float"] floating enable, resize set 1200 740, move position center
 
 exec_always sh -c 'pgrep -fx "wl-paste --type text --watch cliphist store" >/dev/null || wl-paste --type text --watch cliphist store'
 exec_always sh -c 'pgrep -fx "wl-paste --type image --watch cliphist store" >/dev/null || wl-paste --type image --watch cliphist store'
@@ -47,8 +42,8 @@ input type:keyboard {
 
 input type:touchpad {
     accel_profile flat
-    pointer_accel 1
-    scroll_factor 0.04
+    pointer_accel 0.9
+    scroll_factor 0.02
     tap enabled
 }
 
@@ -64,7 +59,8 @@ bindsym $mod+q kill
 bindsym $mod+space exec $menu
 bindsym $mod+Shift+p exec ~/.bin/power-menu
 bindsym $mod+Shift+a exec ~/.bin/audio-menu
-bindsym $mod+Shift+v exec cliphist list | fuzzel --dmenu --prompt="Clipboard: " | cliphist decode | wl-copy
+bindsym $mod+Shift+v exec foot --app-id=clip-menu ~/.bin/clip-menu
+bindsym $mod+Shift+f exec ~/.bin/toggle-yazi
 bindsym $mod+period exec ~/.bin/emoji-menu
 bindsym $mod+Shift+s exec mkdir -p ~/Pictures/Screenshots && f=~/Pictures/Screenshots/shot-$(date +%Y-%m-%d_%H-%M-%S).png && grim -g "$(slurp)" - | tee "$f" | wl-copy
 bindsym $mod+Ctrl+s exec mkdir -p ~/Pictures/Screenshots && f=~/Pictures/Screenshots/shot-$(date +%Y-%m-%d_%H-%M-%S).png && grim - | tee "$f" | wl-copy
@@ -129,6 +125,7 @@ bindsym $mod+w layout tabbed
 bindsym $mod+e layout toggle split
 bindsym $mod+f fullscreen
 bindsym $mod+t floating toggle
+bindsym $mod+Shift+t input type:touchpad events toggle enabled disabled
 bindsym $mod+a focus parent
 bindsym $mod+Shift+minus move scratchpad
 bindsym $mod+minus scratchpad show
@@ -160,7 +157,7 @@ bindsym --locked XF86AudioLowerVolume exec wpctl set-volume @DEFAULT_AUDIO_SINK@
 bindsym --locked XF86AudioMute exec wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle
 bindsym --locked XF86AudioMicMute exec wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle
 bindsym --locked XF86MonBrightnessUp exec brightnessctl -d apple-panel-bl set +5
-bindsym --locked XF86MonBrightnessDown exec brightnessctl -d apple-panel-bl -n 1 set 5-
+bindsym --locked XF86MonBrightnessDown exec brightnessctl -d apple-panel-bl set 5-
 bindsym --locked XF86KbdBrightnessUp exec brightnessctl -d kbd_backlight set +10%
 bindsym --locked XF86KbdBrightnessDown exec brightnessctl -d kbd_backlight set 10%-
 bindsym --locked XF86AudioPlay exec playerctl play-pause
