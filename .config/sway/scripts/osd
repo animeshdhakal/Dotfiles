@@ -69,14 +69,14 @@ case "$action" in
     fi
     ;;
   brightness-up)
-    brightnessctl -q -d "$backlight_dev" set +5%
+    brightnessctl -q -d "$backlight_dev" set +2%
     pct="$(brightnessctl -d "$backlight_dev" -m | cut -d, -f4 | tr -d '%')"
     notify_bar "brightness" "Brightness" "$pct" "${pct}%"
     ;;
   brightness-down)
     min=$(( $(brightnessctl -d "$backlight_dev" max) / 100 ))
     (( min < 1 )) && min=1
-    brightnessctl -q -d "$backlight_dev" --min-value="$min" set 5%-
+    brightnessctl -q -d "$backlight_dev" --min-value="$min" set 2%-
     pct="$(brightnessctl -d "$backlight_dev" -m | cut -d, -f4 | tr -d '%')"
     notify_bar "brightness" "Brightness" "$pct" "${pct}%"
     ;;
