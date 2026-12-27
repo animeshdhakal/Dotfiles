@@ -46,7 +46,9 @@ exec_always sh -c 'pgrep -fx "wl-paste --type image --watch cliphist store" >/de
 exec swayidle -w \
     timeout 300 'pgrep -x hyprlock >/dev/null || setsid -f hyprlock >/dev/null 2>&1' \
     timeout 600 'brightnessctl -d apple-panel-bl -s set 0' resume 'brightnessctl -d apple-panel-bl -r' \
-    before-sleep 'pgrep -x hyprlock >/dev/null || { setsid -f hyprlock >/dev/null 2>&1; sleep 1; }'
+    timeout 900 'test "$(cat /sys/class/power_supply/macsmc-ac/online 2>/dev/null)" = "0" && systemctl suspend' \
+    before-sleep 'pgrep -x hyprlock >/dev/null || { setsid -f hyprlock >/dev/null 2>&1; sleep 1; }' \
+    after-resume 'brightnessctl -d apple-panel-bl -r'
 
 input type:touchpad {
     accel_profile adaptive

@@ -18,7 +18,7 @@ sudo dnf install -y --allowerasing \
   adw-gtk3-theme \
   helium-bin \
   zsh jetbrains-mono-fonts google-noto-color-emoji-fonts starship tmux ripgrep fd-find zoxide bat eza trash-cli fzf yazi \
-  git neovim btop lazygit rclone wireguard-tools unzip \
+  git neovim btop lazygit jq libnotify power-profiles-daemon rclone wireguard-tools unzip \
   zathura zathura-pdf-mupdf zathura-cb zathura-zsh-completion imv \
   clang-tools-extra greetd tuigreet keyd \
   meson ninja-build wayland-devel wayland-protocols-devel libxkbcommon-devel cairo-devel inih-devel \
@@ -59,6 +59,7 @@ curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
 # Mitos LSPs & formatters (no npm)
 export PATH="$HOME/.local/bin:$HOME/.bun/bin:$HOME/.cargo/bin:$PATH"
 rustup component add rust-analyzer || true
+command -v bluetui >/dev/null 2>&1 || cargo install bluetui
 uv tool install ty || true
 uv tool install ruff || true
 bun install -g \
