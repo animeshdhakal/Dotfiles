@@ -134,6 +134,7 @@ mkdir -p "$HOME/cloud" "$HOME/Pictures/Screenshots" "$HOME/Pictures/Wallpapers" 
 cp -a "$SCRIPT_DIR/.zshrc" "$SCRIPT_DIR/.tmux.conf" "$HOME/"
 cp -a "$SCRIPT_DIR/.bin/." "$HOME/.bin/"
 cp -a "$SCRIPT_DIR/.config/." "$HOME/.config/"
+cp -a "$SCRIPT_DIR/Pictures/Wallpapers/background.jpg" "$HOME/Pictures/Wallpapers/"
 chmod +x "$HOME/.bin/power-menu" "$HOME/.bin/toggle-mirror" "$HOME/.bin/toggle-yazi" "$HOME/.bin/audio-menu" "$HOME/.bin/emoji-menu" "$HOME/.bin/clip-menu"
 
 sudo systemctl enable --now docker.service
