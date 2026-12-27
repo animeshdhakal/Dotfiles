@@ -39,6 +39,7 @@ for_window [app_id="yazi-float"] floating enable, resize set 1200 740, move posi
 for_window [app_id="file-chooser"] floating enable, resize set 1200 740, move position center
 for_window [app_id="^tui-"] floating enable, resize set 1000 660, move position center
 for_window [app_id="tui-btop"] floating enable, resize set 1400 880, move position center
+for_window [app_id=".*"] inhibit_idle fullscreen
 
 exec_always sh -c 'pgrep -fx "wl-paste --type text --watch cliphist store" >/dev/null || wl-paste --type text --watch cliphist store'
 exec_always sh -c 'pgrep -fx "wl-paste --type image --watch cliphist store" >/dev/null || wl-paste --type image --watch cliphist store'
