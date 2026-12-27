@@ -18,7 +18,7 @@ sudo dnf install -y --allowerasing \
   adw-gtk3-theme \
   helium-bin \
   zsh jetbrains-mono-fonts google-noto-color-emoji-fonts starship tmux ripgrep fd-find zoxide bat eza trash-cli fzf yazi \
-  git neovim btop lazygit git-delta rclone wireguard-tools unzip \
+  git neovim btop lazygit rclone wireguard-tools unzip \
   zathura zathura-pdf-mupdf zathura-cb zathura-zsh-completion imv \
   clang-tools-extra greetd tuigreet keyd \
   meson ninja-build wayland-devel wayland-protocols-devel libxkbcommon-devel cairo-devel inih-devel \

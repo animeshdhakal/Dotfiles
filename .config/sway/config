@@ -39,8 +39,6 @@ for_window [app_id="yazi-float"] floating enable, resize set 1200 740, move posi
 for_window [app_id="file-chooser"] floating enable, resize set 1200 740, move position center
 for_window [app_id="^tui-"] floating enable, resize set 1000 660, move position center
 for_window [app_id="tui-btop"] floating enable, resize set 1400 880, move position center
-for_window [app_id="tui-lazygit"] floating enable, resize set 1400 880, move position center
-for_window [app_id="tui-scratch"] floating enable, resize set 1200 740, move position center
 
 exec_always sh -c 'pgrep -fx "wl-paste --type text --watch cliphist store" >/dev/null || wl-paste --type text --watch cliphist store'
 exec_always sh -c 'pgrep -fx "wl-paste --type image --watch cliphist store" >/dev/null || wl-paste --type image --watch cliphist store'
@@ -84,8 +82,6 @@ bindsym $mod+Shift+a exec ~/.config/sway/scripts/audio-menu
 bindsym $mod+Shift+v exec foot --app-id=clip-menu ~/.config/sway/scripts/clip-menu
 bindsym $mod+Shift+f exec ~/.config/sway/scripts/toggle-yazi
 bindsym $mod+Shift+b exec ~/.config/sway/scripts/toggle-tui btop
-bindsym $mod+Shift+g exec ~/.config/sway/scripts/toggle-tui lazygit
-bindsym $mod+grave exec ~/.config/sway/scripts/toggle-tui scratch
 bindsym $mod+period exec ~/.config/sway/scripts/emoji-menu
 bindsym $mod+Shift+s exec ~/.config/sway/scripts/screenshot region
 bindsym $mod+Ctrl+s exec ~/.config/sway/scripts/screenshot full
