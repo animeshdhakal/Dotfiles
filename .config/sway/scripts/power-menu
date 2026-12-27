@@ -5,7 +5,7 @@ choice=$(printf "Lock\nSuspend\nLogout\nReboot\nShutdown\n" | fuzzel --dmenu --p
 
 case "$choice" in
     Lock)
-        swaylock -f -c 111111
+        pgrep -x hyprlock >/dev/null || hyprlock
         ;;
     Suspend)
         systemctl suspend

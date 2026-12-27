@@ -11,20 +11,22 @@ if ! command -v wl-mirror >/dev/null 2>&1; then
   exit 1
 fi
 
-ext="$(swaymsg -t get_outputs | python3 -c "
+read -r internal ext < <(swaymsg -t get_outputs --raw | python3 -c "
 import json, sys
-for o in json.load(sys.stdin):
-    if o.get('name') != 'eDP-1':
-        print(o['name'])
-        break
-")"
+outputs = json.load(sys.stdin)
+internal = next((o['name'] for o in outputs if o.get('name', '').startswith('eDP-')), '')
+if not internal and outputs:
+    internal = outputs[0]['name']
+ext = next((o['name'] for o in outputs if o.get('name') != internal), '')
+print(internal, ext)
+")
 
-if [ -z "$ext" ]; then
+if [ -z "${internal:-}" ] || [ -z "${ext:-}" ]; then
   command -v notify-send >/dev/null 2>&1 && notify-send "Display mirror" "No external display detected"
   echo "No external display detected" >&2
   exit 1
 fi
 
-swaymsg "output eDP-1 enable; output $ext enable" >/dev/null
+swaymsg "output $internal enable; output $ext enable" >/dev/null
 sleep 0.2
-exec wl-mirror --fullscreen-output "$ext" eDP-1
+exec wl-mirror --fullscreen-output "$ext" "$internal"

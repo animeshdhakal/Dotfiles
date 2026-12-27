@@ -11,7 +11,34 @@ export EDITOR="ms"
 export VISUAL="ms"
 export MANPAGER="sh -c 'col -bx | bat -l man -p'"
 export VIRTUAL_ENV_DISABLE_PROMPT=1
-export CHROME_BIN="$HOME/.cache/ms-playwright/chromium-1228/chrome-linux/chrome"
+
+# fzf (Tokyo Night Storm + fd/bat)
+export FZF_DEFAULT_COMMAND='fd --type f --hidden --follow --exclude .git'
+export FZF_CTRL_T_COMMAND="$FZF_DEFAULT_COMMAND"
+export FZF_ALT_C_COMMAND='fd --type d --hidden --follow --exclude .git'
+export FZF_DEFAULT_OPTS="\
+--highlight-line \
+--info=inline-right \
+--ansi \
+--layout=reverse \
+--border=none \
+--color=bg+:#2e3c64 \
+--color=bg:#24283b \
+--color=border:#414868 \
+--color=fg:#c0caf5 \
+--color=gutter:#24283b \
+--color=header:#ff9e64 \
+--color=hl+:#7dcfff \
+--color=hl:#7dcfff \
+--color=info:#565f89 \
+--color=marker:#f7768e \
+--color=pointer:#f7768e \
+--color=prompt:#7dcfff \
+--color=query:#c0caf5:regular \
+--color=scrollbar:#414868 \
+--color=separator:#ff9e64 \
+--color=spinner:#f7768e"
+export FZF_CTRL_T_OPTS="--preview 'bat --color=always --line-range :200 {}'"
 
 # Tokyo Night Storm palette for nmtui / libnewt (matches foot.ini)
 export NEWT_COLORS="\
@@ -26,7 +53,11 @@ helpline=lightgray,black roottext=cyan,black emptyscale=white,gray fullscale=bla
 export PATH="$HOME/bin:$HOME/.bin:$HOME/.local/bin:$HOME/.bun/bin:$PATH"
 
 autoload -Uz compinit
-compinit
+if [[ -n ${ZDOTDIR:-$HOME}/.zcompdump(#qN.mh+24) ]]; then
+  compinit
+else
+  compinit -C
+fi
 
 alias ls='eza --icons=always'
 alias ll='eza -lh --icons=always --git'

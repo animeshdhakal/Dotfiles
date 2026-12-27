@@ -63,6 +63,7 @@ tooltip label {
 }
 
 #tray,
+#idle_inhibitor,
 #cpu,
 #memory,
 #temperature,
@@ -74,6 +75,14 @@ tooltip label {
 #clock {
     padding: 0 11px;
     color: #9e9e9e;
+}
+
+#idle_inhibitor {
+    color: #525252;
+}
+
+#idle_inhibitor.activated {
+    color: #e5e5e5;
 }
 
 #tray > .passive {

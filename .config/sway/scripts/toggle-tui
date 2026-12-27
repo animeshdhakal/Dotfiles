@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+app="${1:-}"
+
+case "$app" in
+  btop)
+    app_id="tui-btop"
+    cmd=(btop)
+    ;;
+  bluetui)
+    app_id="tui-bluetui"
+    cmd=(bluetui)
+    ;;
+  nmtui)
+    app_id="tui-nmtui"
+    newt_colors="root=white,black border=blue,default window=white,default shadow=black,black title=cyan,default button=black,blue actbutton=black,cyan compactbutton=white,gray checkbox=white,default actcheckbox=black,blue entry=white,gray disentry=lightgray,black label=white,default listbox=lightgray,default actlistbox=black,blue sellistbox=cyan,default actsellistbox=black,cyan textbox=white,default acttextbox=black,blue helpline=lightgray,black roottext=cyan,black emptyscale=white,gray fullscale=black,blue"
+    cmd=(env "NEWT_COLORS=$newt_colors" nmtui)
+    ;;
+  lazygit)
+    app_id="tui-lazygit"
+    cmd=(lazygit)
+    ;;
+  scratch)
+    app_id="tui-scratch"
+    cmd=()
+    ;;
+  *)
+    echo "Usage: toggle-tui {btop|bluetui|nmtui|lazygit|scratch}" >&2
+    exit 1
+    ;;
+esac
+
+state="$(swaymsg -t get_tree --raw | python3 -c '
+import json, sys
+target = sys.argv[1]
+def walk(node):
+    if node.get("app_id") == target:
+        return "focused" if node.get("focused") else "exists"
+    for child in node.get("nodes", []) + node.get("floating_nodes", []):
+        res = walk(child)
+        if res:
+            return res
+    return None
+print(walk(json.load(sys.stdin)) or "none")
+' "$app_id")"
+
+case "$state" in
+  focused)
+    swaymsg -q "[app_id=${app_id}] move scratchpad"
+    ;;
+  exists)
+    swaymsg -q "[app_id=${app_id}] move container to workspace current, focus"
+    ;;
+  *)
+    pgrep -f "foot --app-id=${app_id}( |$)" >/dev/null || exec foot --app-id="$app_id" "${cmd[@]}"
+    ;;
+esac

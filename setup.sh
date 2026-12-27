@@ -7,9 +7,10 @@ sudo dnf copr enable -y imput/helium
 sudo dnf copr enable -y atim/starship
 sudo dnf copr enable -y lihaohong/yazi
 sudo dnf copr enable -y alternateved/keyd
+sudo dnf copr enable -y sdegler/hyprland
 
 sudo dnf install -y --allowerasing \
-  sway sway-config-upstream swaybg swayidle swaylock \
+  sway sway-config-upstream swaybg swayidle hyprlock \
   waybar foot fuzzel dunst \
   wl-clipboard cliphist chafa grim slurp brightnessctl wl-mirror playerctl \
   xdg-desktop-portal xdg-desktop-portal-gtk xdg-desktop-portal-wlr polkit \
@@ -17,10 +18,10 @@ sudo dnf install -y --allowerasing \
   adw-gtk3-theme \
   helium-bin \
   zsh jetbrains-mono-fonts google-noto-color-emoji-fonts starship tmux ripgrep fd-find zoxide bat eza trash-cli fzf yazi \
-  git neovim btop rclone wireguard-tools unzip \
+  git neovim btop lazygit git-delta rclone wireguard-tools unzip \
   zathura zathura-pdf-mupdf zathura-cb zathura-zsh-completion imv \
   clang-tools-extra greetd tuigreet keyd \
-  meson ninja-build wayland-devel wayland-protocols-devel libxkbcommon-devel cairo-devel \
+  meson ninja-build wayland-devel wayland-protocols-devel libxkbcommon-devel cairo-devel inih-devel \
   docker-ce docker-cli docker-compose docker-buildx
 
 mkdir -p "$HOME/.local/share/fonts/JetBrainsMonoNerdFont"
@@ -31,7 +32,7 @@ rm -f /tmp/JetBrainsMono.zip
 curl -fsSL "https://raw.githubusercontent.com/googlefonts/noto-emoji/v2.047/fonts/NotoColorEmoji.ttf" -o "$HOME/.local/share/fonts/NotoColorEmoji.ttf"
 fc-cache -f
 
-# Build Unicode emoji list for ~/.bin/emoji-menu (Super + .)
+# Build Unicode emoji list for ~/.config/sway/scripts/emoji-menu (Super + .)
 mkdir -p "$HOME/.local/share"
 curl -fsSL "https://unicode.org/Public/emoji/latest/emoji-test.txt" | python3 -c '
 import os, sys
@@ -97,6 +98,18 @@ fi
 ninja -C "$HOME/.local/src/wl-kbptr/build"
 meson install -C "$HOME/.local/src/wl-kbptr/build"
 
+# Yazi as system file picker via xdg-desktop-portal-termfilechooser
+if [ ! -d "$HOME/.local/src/xdg-desktop-portal-termfilechooser" ]; then
+  git clone --depth=1 https://github.com/hunkyburrito/xdg-desktop-portal-termfilechooser.git "$HOME/.local/src/xdg-desktop-portal-termfilechooser"
+fi
+if [ ! -d "$HOME/.local/src/xdg-desktop-portal-termfilechooser/build" ]; then
+  meson setup "$HOME/.local/src/xdg-desktop-portal-termfilechooser/build" "$HOME/.local/src/xdg-desktop-portal-termfilechooser" --prefix="$HOME/.local" --buildtype=release -Dman-pages=disabled
+fi
+ninja -C "$HOME/.local/src/xdg-desktop-portal-termfilechooser/build"
+meson install -C "$HOME/.local/src/xdg-desktop-portal-termfilechooser/build"
+mkdir -p "$HOME/.config/systemd/user"
+ln -sfn "$HOME/.local/lib/systemd/user/xdg-desktop-portal-termfilechooser.service" "$HOME/.config/systemd/user/xdg-desktop-portal-termfilechooser.service"
+
 curl -fsSL "https://github.com/gelenmedya/rustyfiles/releases/latest/download/rustyfiles-linux-$(uname -m).rpm" -o /tmp/rustyfiles.rpm
 sudo dnf install -y /tmp/rustyfiles.rpm
 rm -f /tmp/rustyfiles.rpm
@@ -131,11 +144,34 @@ if command -v aurora-speaker-upgrade >/dev/null 2>&1; then
 fi
 
 mkdir -p "$HOME/cloud" "$HOME/Pictures/Screenshots" "$HOME/Pictures/Wallpapers" "$HOME/.bin" "$HOME/.config"
-cp -a "$SCRIPT_DIR/.zshrc" "$SCRIPT_DIR/.tmux.conf" "$HOME/"
-cp -a "$SCRIPT_DIR/.bin/." "$HOME/.bin/"
-cp -a "$SCRIPT_DIR/.config/." "$HOME/.config/"
+
+link_dot() {
+  local src="$1" dst="$2"
+  mkdir -p "$(dirname "$dst")"
+  ln -sfn "$src" "$dst"
+}
+
+link_dot "$SCRIPT_DIR/.zshrc" "$HOME/.zshrc"
+link_dot "$SCRIPT_DIR/.tmux.conf" "$HOME/.tmux.conf"
+
+shopt -s nullglob
+for f in "$SCRIPT_DIR/.bin/"*; do
+  chmod +x "$f"
+  link_dot "$f" "$HOME/.bin/$(basename "$f")"
+done
+for f in "$SCRIPT_DIR/.config/sway/scripts/"*; do
+  chmod +x "$f"
+done
+shopt -u nullglob
+
+while IFS= read -r -d '' f; do
+  rel="${f#"$SCRIPT_DIR/.config/"}"
+  link_dot "$f" "$HOME/.config/$rel"
+done < <(find "$SCRIPT_DIR/.config" -type f -not -path "$SCRIPT_DIR/.config/keyd/*" -print0)
+
+command -v bat >/dev/null 2>&1 && bat cache --build >/dev/null || true
+
 cp -a "$SCRIPT_DIR/Pictures/Wallpapers/background.jpg" "$HOME/Pictures/Wallpapers/"
-chmod +x "$HOME/.bin/power-menu" "$HOME/.bin/toggle-mirror" "$HOME/.bin/toggle-yazi" "$HOME/.bin/audio-menu" "$HOME/.bin/emoji-menu" "$HOME/.bin/clip-menu"
 
 sudo systemctl enable --now docker.service
 sudo usermod -aG docker "$USER"
@@ -149,10 +185,6 @@ if [ -f /etc/pam.d/login ] && ! grep -q 'pam_gnome_keyring.so' /etc/pam.d/login;
     -e '/^auth[[:space:]]\+include[[:space:]]\+postlogin$/a auth       optional     pam_gnome_keyring.so' \
     -e '/^session[[:space:]]\+include[[:space:]]\+postlogin$/a session    optional     pam_gnome_keyring.so auto_start' \
     /etc/pam.d/login
-fi
-
-if [ -f /etc/pam.d/swaylock ] && ! grep -q 'pam_fprintd.so' /etc/pam.d/swaylock; then
-  sudo sed -i '/^auth[[:space:]]\+include[[:space:]]\+login$/i auth sufficient pam_fprintd.so' /etc/pam.d/swaylock
 fi
 
 if [ -f "$SCRIPT_DIR/.config/keyd/default.conf" ]; then

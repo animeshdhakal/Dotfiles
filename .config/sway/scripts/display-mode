@@ -1,0 +1,154 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+action="${1:-}"
+
+if [[ -z "$action" ]]; then
+  choice="$(printf 'External left\nExternal right\nExternal above\nMirror\nLaptop only\n' | fuzzel --dmenu --prompt="Display: " --lines=5 || true)"
+  case "$choice" in
+    "External left")  action="left" ;;
+    "External right") action="right" ;;
+    "External above") action="above" ;;
+    "Mirror")         action="mirror" ;;
+    "Laptop only")    action="laptop" ;;
+    *)                exit 0 ;;
+  esac
+fi
+
+notify() {
+  local title="$1" body="$2"
+  command -v notify-send >/dev/null 2>&1 && notify-send "$title" "$body" || true
+  printf '%s: %s\n' "$title" "$body" >&2
+}
+
+if [[ "$action" == "mirror" ]]; then
+  exec "$HOME/.config/sway/scripts/toggle-mirror"
+fi
+
+case "$action" in
+  left|right|above|laptop) ;;
+  *)
+    echo "Usage: display-mode {left|right|above|mirror|laptop}" >&2
+    exit 1
+    ;;
+esac
+
+pkill -x wl-mirror 2>/dev/null || true
+
+python3 - "$action" <<'PY'
+import json
+import subprocess
+import sys
+
+action = sys.argv[1]
+
+def notify(title, body):
+    subprocess.run(["notify-send", title, body], check=False)
+    print(f"{title}: {body}", file=sys.stderr)
+
+def get_outputs():
+    raw = subprocess.check_output(["swaymsg", "-t", "get_outputs", "--raw"], text=True)
+    return json.loads(raw)
+
+def best_mode(output):
+    # Prefer the mode flagged preferred (if any), else current, else highest res + refresh
+    modes = output.get("modes") or []
+    if not modes:
+        cur = output.get("current_mode")
+        return cur
+    if output.get("name", "").startswith("eDP-"):
+        cur = output.get("current_mode")
+        if cur:
+            return cur
+    def key(m):
+        return (m.get("width", 0) * m.get("height", 0), m.get("refresh", 0))
+    return max(modes, key=key)
+
+def format_mode(m):
+    if not m:
+        return None
+    hz = m["refresh"] / 1000.0
+    return f"{m['width']}x{m['height']}@{hz:.3f}Hz"
+
+def logical_size(mode, scale):
+    return round(mode["width"] / scale), round(mode["height"] / scale)
+
+outputs = get_outputs()
+internal = next((o for o in outputs if o.get("name", "").startswith("eDP-")), None)
+if internal is None and outputs:
+    internal = outputs[0]
+
+if internal is None:
+    notify("Display", "No outputs detected")
+    sys.exit(1)
+
+int_name = internal["name"]
+int_mode = best_mode(internal)
+int_scale = internal.get("scale") or (2.0 if int_name.startswith("eDP-") else 1.0)
+int_w, int_h = logical_size(int_mode, int_scale) if int_mode else (1738, 1128)
+int_mode_str = f"mode {format_mode(int_mode)}" if int_mode else ""
+
+externals = [o for o in outputs if o.get("name") != int_name]
+
+cmds = []
+
+if action == "laptop":
+    cmds.append(f"output {int_name} enable {int_mode_str} scale {int_scale:g} pos 0 0")
+    for ext in externals:
+        cmds.append(f"output {ext['name']} disable")
+    subprocess.run(["swaymsg", "; ".join(cmds)], check=True)
+    notify("Display", f"Laptop only ({int_name})")
+    sys.exit(0)
+
+if not externals:
+    notify("Display", "No external monitor detected")
+    sys.exit(1)
+
+if action == "left":
+    x = 0
+    ext_labels = []
+    for ext in externals:
+        m = best_mode(ext)
+        scale = ext.get("scale") or 1.0
+        w, _ = logical_size(m, scale) if m else (1920, 1080)
+        ms = f"mode {format_mode(m)}" if m else ""
+        cmds.append(f"output {ext['name']} enable {ms} scale {scale:g} pos {x} 0")
+        ext_labels.append(f"{ext['name']} ({m['width']}x{m['height']})" if m else ext["name"])
+        x += w
+    cmds.append(f"output {int_name} enable {int_mode_str} scale {int_scale:g} pos {x} 0")
+    msg = f"External left: {', '.join(ext_labels)}"
+
+elif action == "right":
+    cmds.append(f"output {int_name} enable {int_mode_str} scale {int_scale:g} pos 0 0")
+    x = int_w
+    ext_labels = []
+    for ext in externals:
+        m = best_mode(ext)
+        scale = ext.get("scale") or 1.0
+        w, _ = logical_size(m, scale) if m else (1920, 1080)
+        ms = f"mode {format_mode(m)}" if m else ""
+        cmds.append(f"output {ext['name']} enable {ms} scale {scale:g} pos {x} 0")
+        ext_labels.append(f"{ext['name']} ({m['width']}x{m['height']})" if m else ext["name"])
+        x += w
+    msg = f"External right: {', '.join(ext_labels)}"
+
+elif action == "above":
+    x = 0
+    max_h = 0
+    ext_labels = []
+    for ext in externals:
+        m = best_mode(ext)
+        scale = ext.get("scale") or 1.0
+        w, h = logical_size(m, scale) if m else (1920, 1080)
+        ms = f"mode {format_mode(m)}" if m else ""
+        cmds.append(f"output {ext['name']} enable {ms} scale {scale:g} pos {x} 0")
+        ext_labels.append(f"{ext['name']} ({m['width']}x{m['height']})" if m else ext["name"])
+        x += w
+        if h > max_h:
+            max_h = h
+    cmds.append(f"output {int_name} enable {int_mode_str} scale {int_scale:g} pos 0 {max_h}")
+    msg = f"External above: {', '.join(ext_labels)}"
+
+subprocess.run(["swaymsg", "; ".join(cmds)], check=True)
+notify("Display", msg)
+PY

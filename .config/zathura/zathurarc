@@ -1,0 +1,12 @@
+set recolor true
+set recolor-keephue true
+set recolor-lightcolor "#24283b"
+set recolor-darkcolor "#c0caf5"
+set default-bg "#1d202f"
+set default-fg "#c0caf5"
+set statusbar-bg "#1d202f"
+set statusbar-fg "#a9b1d6"
+set inputbar-bg "#1d202f"
+set inputbar-fg "#c0caf5"
+set highlight-color "rgba(122,162,247,0.35)"
+set highlight-active-color "rgba(224,175,104,0.45)"

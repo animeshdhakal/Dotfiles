@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+mode="${1:-region}"
+dir="$HOME/Pictures/Screenshots"
+mkdir -p "$dir"
+file="$dir/shot-$(date +%Y-%m-%d_%H-%M-%S).png"
+
+case "$mode" in
+  region)
+    geom="$(slurp 2>/dev/null || true)"
+    [ -n "$geom" ] || exit 0
+    grim -g "$geom" "$file"
+    ;;
+  window)
+    geom="$(swaymsg -t get_tree --raw | python3 - <<'PY'
+import json, sys
+def find_focused(node):
+    if node.get("focused"):
+        return node
+    for child in node.get("nodes", []) + node.get("floating_nodes", []):
+        found = find_focused(child)
+        if found:
+            return found
+    return None
+win = find_focused(json.load(sys.stdin))
+if win and "rect" in win:
+    r = win["rect"]
+    print(f"{r['x']},{r['y']} {r['width']}x{r['height']}")
+PY
+)"
+    if [ -z "$geom" ]; then
+      command -v notify-send >/dev/null 2>&1 && notify-send "Screenshot" "No focused window found"
+      exit 1
+    fi
+    grim -g "$geom" "$file"
+    ;;
+  full)
+    grim "$file"
+    ;;
+  *)
+    echo "Usage: screenshot {region|window|full}" >&2
+    exit 1
+    ;;
+esac
+
+wl-copy --type image/png < "$file"
+command -v notify-send >/dev/null 2>&1 && notify-send -i "$file" "Screenshot saved" "$(basename "$file") (copied to clipboard)" || true

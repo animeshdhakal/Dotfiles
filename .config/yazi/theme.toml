@@ -1,0 +1,29 @@
+# Yazi Tokyo Night Storm theme (matches ~/.config/foot/foot.ini)
+
+[mgr]
+cwd = { fg = "#7dcfff" }
+
+border_style = { fg = "#414868" }
+
+count_copied   = { fg = "#1d202f", bg = "#9ece6a" }
+count_cut      = { fg = "#1d202f", bg = "#f7768e" }
+count_selected = { fg = "#1d202f", bg = "#e0af68" }
+
+[tabs]
+active   = { fg = "#1d202f", bg = "#7aa2f7", bold = true }
+inactive = { fg = "#c0caf5", bg = "#414868" }
+
+[mode]
+normal_main = { fg = "#1d202f", bg = "#7aa2f7", bold = true }
+normal_alt  = { fg = "#c0caf5", bg = "#414868" }
+
+select_main = { fg = "#1d202f", bg = "#f7768e", bold = true }
+select_alt  = { fg = "#c0caf5", bg = "#414868" }
+
+unset_main = { fg = "#1d202f", bg = "#bb9af7", bold = true }
+unset_alt  = { fg = "#c0caf5", bg = "#414868" }
+
+[status]
+progress_label  = { fg = "#c0caf5", bold = true }
+progress_normal = { fg = "#9ece6a", bg = "#1d202f" }
+progress_error  = { fg = "#1d202f", bg = "#f7768e" }

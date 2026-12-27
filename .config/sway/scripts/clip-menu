@@ -81,22 +81,76 @@ if [ "${1:-}" = "--open" ]; then
   exit 0
 fi
 
-self="$HOME/.bin/clip-menu"
-selected="$(
+# Paste clipboard into previously focused window after clip-menu closes
+if [ "${1:-}" = "--paste" ]; then
+  export PATH="$HOME/.local/bin:$PATH"
+  command -v wtype >/dev/null 2>&1 || exit 0
+  command -v swaymsg >/dev/null 2>&1 || exit 0
+
+  focused_app=""
+  for _ in $(seq 1 40); do
+    focused_app="$(swaymsg -t get_tree 2>/dev/null | python3 -c '
+import json, sys
+try:
+    tree = json.load(sys.stdin)
+except Exception:
+    sys.exit(0)
+def walk(n):
+    if n.get("focused"):
+        app = n.get("app_id") or (n.get("window_properties") or {}).get("class") or "unknown"
+        print(app)
+        return True
+    for k in ("nodes", "floating_nodes"):
+        for c in n.get(k, []):
+            if walk(c):
+                return True
+    return False
+walk(tree)
+' 2>/dev/null || true)"
+    if [ -n "$focused_app" ] && [ "$focused_app" != "clip-menu" ]; then
+      break
+    fi
+    sleep 0.025
+  done
+
+  [ -n "$focused_app" ] && [ "$focused_app" != "clip-menu" ] || exit 0
+  sleep 0.05
+
+  case "${focused_app,,}" in
+    foot|footclient|alacritty|kitty|org.wezfurlong.wezterm|com.mitchellh.ghostty|org.gnome.Terminal|konsole|xterm|urxvt|st-256color)
+      wtype -M ctrl -M shift -k v -m shift -m ctrl
+      ;;
+    *)
+      wtype -M ctrl -k v -m ctrl
+      ;;
+  esac
+  exit 0
+fi
+
+self="$HOME/.config/sway/scripts/clip-menu"
+mapfile -t result < <(
   cliphist list | fzf \
     --prompt="Clipboard ❯ " \
-    --header="Enter: copy  |  C-o: open image  |  C-d: delete  |  Esc: quit" \
+    --header="Enter: paste  |  C-y: copy  |  C-o: open image  |  C-d: delete  |  Esc: quit" \
     --delimiter=$'\t' \
     --with-nth=2.. \
     --no-sort \
     --layout=reverse \
+    --expect=ctrl-y \
     --preview="$self --preview {}" \
     --preview-window="right,55%,wrap,border-left" \
     --bind="ctrl-o:execute-silent($self --open {})" \
     --bind="ctrl-d:execute-silent(printf '%s' {} | cliphist delete)+reload(cliphist list)" \
     --color="bg:#24283b,bg+:#2e3c64,fg:#c0caf5,fg+:#c0caf5,hl:#7aa2f7,hl+:#7dcfff,info:#bb9af7,prompt:#7aa2f7,pointer:#ff9e64,marker:#9ece6a,spinner:#bb9af7,header:#565f89,border:#414868" \
     || true
-)"
+)
 
+key="${result[0]:-}"
+selected="${result[1]:-}"
 [ -n "$selected" ] || exit 0
+
 printf '%s' "$selected" | cliphist decode | wl-copy
+
+if [ "$key" != "ctrl-y" ]; then
+  setsid -f "$self" --paste </dev/null >/dev/null 2>&1
+fi

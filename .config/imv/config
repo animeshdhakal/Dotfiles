@@ -1,0 +1,9 @@
+[options]
+background = 24283b
+overlay_font = JetBrainsMono Nerd Font:11
+overlay_text_color = c0caf5
+overlay_text_alpha = ff
+overlay_background_color = 1d202f
+overlay_background_alpha = cc
+overlay_position_at_bottom = true
+scaling_mode = shrink
