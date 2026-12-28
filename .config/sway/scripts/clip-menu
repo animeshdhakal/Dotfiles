@@ -1,6 +1,24 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# Toggle mode (open clip-menu in foot, or kill existing instance)
+if [ "${1:-}" = "--toggle" ]; then
+  self="$HOME/.config/sway/scripts/clip-menu"
+  app_id="clip-menu"
+  pattern="^foot --app-id=${app_id}( |$)"
+  exists="$(swaymsg -t get_tree 2>/dev/null | jq -r '([.. | objects | select(.app_id? == "clip-menu") | "exists"][0]) // "none"')"
+  if [ "$exists" != "none" ] || pgrep -f "$pattern" >/dev/null; then
+    swaymsg -q "[app_id=${app_id}] kill" 2>/dev/null || true
+    for _ in $(seq 1 20); do
+      pgrep -f "$pattern" >/dev/null || exit 0
+      sleep 0.02
+    done
+    pkill -TERM -f "$pattern" 2>/dev/null || true
+    exit 0
+  fi
+  exec foot --app-id="$app_id" "$self"
+fi
+
 # Preview helper mode (invoked by fzf --preview)
 if [ "${1:-}" = "--preview" ]; then
   entry="${2:-}"

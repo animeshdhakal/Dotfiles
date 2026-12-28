@@ -1,0 +1,211 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+config="${SWAY_CONFIG:-$HOME/.config/sway/config}"
+
+if [ ! -f "$config" ]; then
+  command -v notify-send >/dev/null 2>&1 && notify-send "Keybinds" "Missing $config"
+  exit 1
+fi
+
+render() {
+  python3 - "$config" <<'PY'
+import re
+import sys
+
+path = sys.argv[1]
+
+KEY_NAMES = {
+    "Mod4": "Super",
+    "Mod1": "Alt",
+    "Control": "Ctrl",
+    "Return": "Enter",
+    "space": "Space",
+    "Tab": "Tab",
+    "minus": "-",
+    "period": ".",
+    "slash": "/",
+    "bracketleft": "[",
+    "bracketright": "]",
+    "XF86AudioRaiseVolume": "Vol+",
+    "XF86AudioLowerVolume": "Vol-",
+    "XF86AudioMute": "Mute",
+    "XF86AudioMicMute": "MicMute",
+    "XF86MonBrightnessUp": "Bright+",
+    "XF86MonBrightnessDown": "Bright-",
+    "XF86KbdBrightnessUp": "Kbd+",
+    "XF86KbdBrightnessDown": "Kbd-",
+    "XF86AudioPlay": "Play/Pause",
+    "XF86AudioPause": "Pause",
+    "XF86AudioNext": "Next",
+    "XF86AudioPrev": "Prev",
+}
+
+def shorten_section(raw: str) -> str:
+    raw = re.sub(r"\s*\([^)]*\)", "", raw).strip()
+    if raw in ("Menus & System Utilities", "System & Menus"):
+        return "System"
+    if raw == "Hardware & Media Keys":
+        return "Media"
+    if raw == "Focus & Move Windows":
+        return "Windows"
+    if raw == "Layout & Scratchpad":
+        return "Layout"
+    if raw == "Keyboard Pointer":
+        return "Pointer"
+    if raw == "Resize Mode":
+        return "Resize"
+    return raw
+
+def format_key(chord: str, vars_map: dict[str, str]) -> str:
+    parts = chord.split("+")
+    out = []
+    for part in parts:
+        val = vars_map.get(part, part)
+        out.append(KEY_NAMES.get(val, val))
+    return " + ".join(out)
+
+def format_action(cmd: str, vars_map: dict[str, str]) -> str:
+    for k in sorted(vars_map, key=len, reverse=True):
+        cmd = cmd.replace(k, vars_map[k])
+    cmd = re.sub(r"^exec\s+", "", cmd).strip()
+
+    if cmd.startswith("swaynag "):
+        return "exit sway"
+    if "hyprlock" in cmd:
+        return "lock screen (hyprlock)"
+    if "dunstctl set-paused toggle" in cmd:
+        return "toggle notifications DND"
+    if cmd == "dunstctl close":
+        return "close notification"
+    if cmd == "dunstctl close-all":
+        return "close all notifications"
+    if cmd == "dunstctl history-pop":
+        return "notification history"
+    if cmd.startswith("input type:touchpad events toggle"):
+        return "toggle touchpad"
+    if cmd == "workspace back_and_forth":
+        return "previous workspace"
+    if cmd == "move container to workspace prev; workspace prev":
+        return "move window to prev workspace"
+    if cmd == "move container to workspace next; workspace next":
+        return "move window to next workspace"
+    if cmd == "move container to output right; focus output right":
+        return "move window to output"
+    if "clip-menu" in cmd:
+        return "clipboard menu"
+    if cmd == "foot":
+        return "terminal (foot)"
+    if cmd == "fuzzel":
+        return "app launcher (fuzzel)"
+    if cmd == "kill":
+        return "close window"
+    if cmd == "reload":
+        return "reload sway"
+
+    cmd = cmd.replace("~/.config/sway/scripts/", "").replace("~/.local/bin/", "")
+
+    m = re.match(r"^toggle-tui\s+(\S+)$", cmd)
+    if m:
+        labels = {
+            "aerc": "mail (aerc)",
+            "btop": "resources (btop)",
+            "ytm": "music (ytm)",
+            "bluetui": "bluetooth (bluetui)",
+            "nmtui": "network (nmtui)",
+        }
+        return f"{labels.get(m.group(1), m.group(1))} [toggle]"
+    if cmd == "toggle-yazi":
+        return "yazi (toggle files)"
+    if cmd == "wl-kbptr":
+        return "wl-kbptr (grid click)"
+    if cmd == "wl-kbptr -o modes=scroll":
+        return "wl-kbptr (scroll)"
+    if cmd.startswith("screenshot "):
+        return f"screenshot ({cmd.split(None, 1)[1]})"
+    if cmd.startswith("osd "):
+        return f"OSD: {cmd.split(None, 1)[1].replace('-', ' ')}"
+    if cmd.startswith("playerctl "):
+        return f"media: {cmd.split(None, 1)[1]}"
+    if cmd == "brave-origin":
+        return "browser (brave-origin)"
+    if cmd == "audio-menu":
+        return "audio menu"
+    if cmd == "power-menu":
+        return "power menu"
+    if cmd == "bw-menu":
+        return "Bitwarden menu"
+    if cmd == "display-mode":
+        return "display mode"
+    if cmd == "emoji-menu":
+        return "emoji menu"
+    if cmd == "keybinds-menu":
+        return "keybindings cheatsheet"
+    return cmd
+
+vars_map: dict[str, str] = {}
+section = "General"
+mode: str | None = None
+entries: list[tuple[str, str, str]] = []
+
+with open(path, encoding="utf-8") as f:
+    for raw_line in f:
+        line = raw_line.strip()
+        if not line:
+            continue
+
+        if line.startswith("#"):
+            comment = line.lstrip("#").strip()
+            if (
+                comment
+                and not set(comment) <= {"-", "="}
+                and not comment.startswith(("Keybindings", "Convention:", "$mod", "Tokyo Night"))
+                and not line.startswith("#   ")
+            ):
+                section = shorten_section(comment)
+            continue
+
+        m_set = re.match(r"^set\s+(\$\w+)\s+(.+)$", line)
+        if m_set:
+            vars_map[m_set.group(1)] = m_set.group(2).strip()
+            continue
+
+        m_mode = re.match(r'^mode\s+"([^"]+)"\s*\{$', line)
+        if m_mode:
+            mode = m_mode.group(1)
+            continue
+
+        if mode is not None and line == "}":
+            mode = None
+            continue
+
+        m_gesture = re.match(r"^bindgesture\s+(\S+)\s+(.+)$", line)
+        if m_gesture:
+            gesture = m_gesture.group(1).replace(":", " ")
+            entries.append(("Gestures", gesture, format_action(m_gesture.group(2), vars_map)))
+            continue
+
+        m_bind = re.match(r"^bindsym(?:\s+--\S+)*\s+(\S+)\s+(.+)$", line)
+        if m_bind:
+            key = format_key(m_bind.group(1), vars_map)
+            action = format_action(m_bind.group(2), vars_map)
+            grp = f"Mode: {mode}" if mode else section
+            entries.append((grp, key, action))
+
+if not entries:
+    sys.exit(0)
+
+grp_w = min(max(len(g) for g, _, _ in entries), 14)
+key_w = min(max(len(k) for _, k, _ in entries), 26)
+
+for grp, key, action in entries:
+    print(f"{grp:<{grp_w}}  {key:<{key_w}}  {action}")
+PY
+}
+
+if [ "${1:-}" = "--print" ]; then
+  render
+  exit 0
+fi
+
+render | fuzzel --dmenu --prompt="Keys: " --width=78 --lines=22 >/dev/null || true

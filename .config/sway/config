@@ -39,6 +39,8 @@ for_window [app_id="yazi-float"] floating enable, resize set 1200 740, move posi
 for_window [app_id="file-chooser"] floating enable, resize set 1200 740, move position center
 for_window [app_id="^tui-"] floating enable, resize set 1000 660, move position center
 for_window [app_id="tui-btop"] floating enable, resize set 1400 880, move position center
+for_window [app_id="tui-ytm"] floating enable, resize set 1400 880, move position center
+for_window [app_id="tui-aerc"] floating enable, resize set 1400 880, move position center
 for_window [app_id=".*"] inhibit_idle fullscreen
 
 exec_always sh -c 'pgrep -fx "wl-paste --type text --watch cliphist store" >/dev/null || wl-paste --type text --watch cliphist store'
@@ -76,45 +78,35 @@ input type:pointer {
     natural_scroll disabled
 }
 
-bindsym $mod+Return exec $term
-bindsym $mod+q kill
-bindsym $mod+space exec $menu
-bindsym $mod+Shift+p exec ~/.config/sway/scripts/power-menu
-bindsym $mod+p exec ~/.config/sway/scripts/display-mode
-bindsym $mod+Shift+a exec ~/.config/sway/scripts/audio-menu
-bindsym $mod+Shift+v exec foot --app-id=clip-menu ~/.config/sway/scripts/clip-menu
-bindsym $mod+Shift+f exec ~/.config/sway/scripts/toggle-yazi
-bindsym $mod+Shift+b exec ~/.config/sway/scripts/toggle-tui btop
-bindsym $mod+Shift+w exec ~/.config/sway/scripts/bw-menu
-bindsym $mod+period exec ~/.config/sway/scripts/emoji-menu
-bindsym $mod+Shift+s exec ~/.config/sway/scripts/screenshot region
-bindsym $mod+Ctrl+s exec ~/.config/sway/scripts/screenshot full
-bindsym $mod+Mod1+s exec ~/.config/sway/scripts/screenshot window
-bindsym $mod+n exec dunstctl close
-bindsym $mod+Shift+n exec dunstctl close-all
-bindsym $mod+Ctrl+n exec dunstctl history-pop
-bindsym $mod+Mod1+n exec sh -c 'dunstctl set-paused toggle && dunstctl is-paused | grep -q false && notify-send "Notifications" "Enabled"'
-floating_modifier $mod normal
-bindsym $mod+Shift+c reload
-bindsym $mod+Shift+e exec swaynag -t warning -m 'You pressed the exit shortcut. Do you really want to exit sway? This will end your Wayland session.' -B 'Yes, exit sway' 'systemctl --user stop sway-session.target; swaymsg exit'
+# -----------------------------------------------------------------------------
+# Keybindings
+# Convention (strict modifier layers):
+#   $mod        = core, focus, layout, workspaces, outputs, modes, pointer
+#   $mod+Shift  = move / spatial (mirrors $mod) + reload/exit
+#   $mod+Mod1   = apps & TUIs
+#   $mod+Ctrl   = system, menus, utilities (+Shift = all/full, +Mod1 = alt)
+# -----------------------------------------------------------------------------
 
+# Core
+bindsym $mod+Return exec $term
+bindsym $mod+space exec $menu
+bindsym $mod+q kill
+bindsym $mod+slash exec ~/.config/sway/scripts/keybinds-menu
+bindsym $mod+period exec ~/.config/sway/scripts/emoji-menu
+
+# Windows (Focus & Move)
+floating_modifier $mod normal
 bindsym $mod+$left focus left
 bindsym $mod+$down focus down
 bindsym $mod+$up focus up
 bindsym $mod+$right focus right
-
 bindsym $mod+Shift+$left move left
 bindsym $mod+Shift+$down move down
 bindsym $mod+Shift+$up move up
 bindsym $mod+Shift+$right move right
+bindsym $mod+a focus parent
 
-bindsym $mod+o focus output right
-bindsym $mod+Shift+o move container to output right; focus output right
-bindsym $mod+Ctrl+o move workspace to output right
-
-bindsym $mod+u exec ~/.local/bin/wl-kbptr
-bindsym $mod+i exec ~/.local/bin/wl-kbptr -o modes=scroll
-
+# Workspaces
 bindsym $mod+1 workspace number 1
 bindsym $mod+2 workspace number 2
 bindsym $mod+3 workspace number 3
@@ -137,6 +129,18 @@ bindsym $mod+Shift+8 move container to workspace number 8
 bindsym $mod+Shift+9 move container to workspace number 9
 bindsym $mod+Shift+0 move container to workspace number 10
 
+bindsym $mod+Tab workspace back_and_forth
+bindsym $mod+bracketleft workspace prev
+bindsym $mod+bracketright workspace next
+bindsym $mod+Shift+bracketleft move container to workspace prev; workspace prev
+bindsym $mod+Shift+bracketright move container to workspace next; workspace next
+
+# Outputs (Multi-Monitor)
+bindsym $mod+o focus output right
+bindsym $mod+Shift+o move container to output right; focus output right
+bindsym $mod+Ctrl+o move workspace to output right
+
+# Layout & Scratchpad
 bindsym $mod+b splith
 bindsym $mod+v splitv
 bindsym $mod+s layout stacking
@@ -144,21 +148,64 @@ bindsym $mod+w layout tabbed
 bindsym $mod+e layout toggle split
 bindsym $mod+f fullscreen
 bindsym $mod+t floating toggle
-bindsym $mod+Shift+t input type:touchpad events toggle enabled disabled
-bindsym $mod+a focus parent
-bindsym $mod+Shift+minus move scratchpad
 bindsym $mod+minus scratchpad show
+bindsym $mod+Shift+minus move scratchpad
 
+# Resize Mode
 mode "resize" {
-    bindsym $left resize shrink width 10px
-    bindsym $down resize grow height 10px
-    bindsym $up resize shrink height 10px
-    bindsym $right resize grow width 10px
+    bindsym $left resize shrink width 30px
+    bindsym $down resize grow height 30px
+    bindsym $up resize shrink height 30px
+    bindsym $right resize grow width 30px
+    bindsym Shift+$left resize shrink width 10px
+    bindsym Shift+$down resize grow height 10px
+    bindsym Shift+$up resize shrink height 10px
+    bindsym Shift+$right resize grow width 10px
     bindsym Return mode "default"
     bindsym Escape mode "default"
+    bindsym q mode "default"
+    bindsym $mod+r mode "default"
 }
 bindsym $mod+r mode "resize"
 
+# Session
+bindsym $mod+Shift+c reload
+bindsym $mod+Shift+e exec swaynag -t warning -m 'You pressed the exit shortcut. Do you really want to exit sway? This will end your Wayland session.' -B 'Yes, exit sway' 'systemctl --user stop sway-session.target; swaymsg exit'
+
+# Keyboard Pointer (wl-kbptr)
+bindsym $mod+u exec ~/.local/bin/wl-kbptr
+bindsym $mod+i exec ~/.local/bin/wl-kbptr -o modes=scroll
+
+# Apps (TUIs open as centered floating toggles via toggle-tui / toggle-yazi)
+bindsym $mod+Mod1+b exec ~/.local/bin/brave-origin
+bindsym $mod+Mod1+f exec ~/.config/sway/scripts/toggle-yazi
+bindsym $mod+Mod1+m exec ~/.config/sway/scripts/toggle-tui aerc
+bindsym $mod+Mod1+r exec ~/.config/sway/scripts/toggle-tui btop
+bindsym $mod+Mod1+y exec ~/.config/sway/scripts/toggle-tui ytm
+
+# System & Menus
+bindsym $mod+Ctrl+a exec ~/.config/sway/scripts/audio-menu
+bindsym $mod+Ctrl+b exec ~/.config/sway/scripts/toggle-tui bluetui
+bindsym $mod+Ctrl+w exec ~/.config/sway/scripts/toggle-tui nmtui
+bindsym $mod+Ctrl+d exec ~/.config/sway/scripts/display-mode
+bindsym $mod+Ctrl+k exec ~/.config/sway/scripts/bw-menu
+bindsym $mod+Ctrl+v exec ~/.config/sway/scripts/clip-menu --toggle
+bindsym $mod+Ctrl+t input type:touchpad events toggle enabled disabled
+bindsym $mod+Ctrl+l exec sh -c 'pgrep -x hyprlock >/dev/null || hyprlock'
+bindsym $mod+Ctrl+p exec ~/.config/sway/scripts/power-menu
+
+# Screenshots
+bindsym $mod+Ctrl+s exec ~/.config/sway/scripts/screenshot region
+bindsym $mod+Ctrl+Shift+s exec ~/.config/sway/scripts/screenshot full
+bindsym $mod+Ctrl+Mod1+s exec ~/.config/sway/scripts/screenshot window
+
+# Notifications
+bindsym $mod+Ctrl+n exec dunstctl close
+bindsym $mod+Ctrl+Shift+n exec dunstctl close-all
+bindsym $mod+Ctrl+Mod1+n exec sh -c 'dunstctl set-paused toggle && dunstctl is-paused | grep -q false && notify-send "Notifications" "Enabled"'
+bindsym $mod+Ctrl+h exec dunstctl history-pop
+
+# Hardware & Media Keys
 exec brightnessctl -d kbd_backlight set 0
 
 bindsym --locked XF86AudioRaiseVolume exec ~/.config/sway/scripts/osd volume-up
