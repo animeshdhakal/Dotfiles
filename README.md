@@ -47,9 +47,9 @@ Convention (strict modifier layers): `Super` = core/WM/focus/layout/workspaces/p
 | Layout | `Super+f` / `t` / `-` / `Shift+-` | Fullscreen / floating / show / move scratchpad |
 | Session | `Super+Shift+c` / `Super+Shift+e` | Reload / exit Sway |
 | Pointer | `Super+u` / `Super+i` | `wl-kbptr` grid click / scroll |
-| Apps | `Super+Alt+b` / `f` / `m` / `r` / `y` | Browser / files (`yazi`) / mail (`aerc`) / resources (`btop`) / music (`ytm`) |
+| Apps | `Super+Alt+b` / `f` / `m` / `r` / `y` | Browser / files (`yazi`) / mail (`aerc`) / resources (`btop`) / music (`Aeri`) |
 | System | `Super+Ctrl+a` / `b` / `w` / `d` | Audio / Bluetooth (`bluetui`) / Wi-Fi (`nmtui`) / display mode |
-| System | `Super+Ctrl+k` / `v` / `t` / `l` / `p` | Passwords (`rbw`) / clipboard / touchpad toggle / lock / power menu |
+| System | `Super+Ctrl+v` / `t` / `l` / `p` | Clipboard / touchpad toggle / lock / power menu |
 | Screenshots | `Super+Ctrl+s` / `Ctrl+Shift+s` / `Ctrl+Alt+s` | Region / full / window |
 | Notifications | `Super+Ctrl+n` / `Ctrl+Shift+n` / `Ctrl+Alt+n` / `Ctrl+h` | Close / close all / toggle DND / history |
 

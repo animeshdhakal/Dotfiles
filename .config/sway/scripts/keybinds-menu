@@ -110,7 +110,6 @@ def format_action(cmd: str, vars_map: dict[str, str]) -> str:
         labels = {
             "aerc": "mail (aerc)",
             "btop": "resources (btop)",
-            "ytm": "music (ytm)",
             "bluetui": "bluetooth (bluetui)",
             "nmtui": "network (nmtui)",
         }
@@ -129,12 +128,12 @@ def format_action(cmd: str, vars_map: dict[str, str]) -> str:
         return f"media: {cmd.split(None, 1)[1]}"
     if cmd == "brave-origin":
         return "browser (brave-origin)"
+    if cmd == "toggle-aeri":
+        return "music (Aeri) [toggle]"
     if cmd == "audio-menu":
         return "audio menu"
     if cmd == "power-menu":
         return "power menu"
-    if cmd == "bw-menu":
-        return "Bitwarden menu"
     if cmd == "display-mode":
         return "display mode"
     if cmd == "emoji-menu":

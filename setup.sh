@@ -18,7 +18,7 @@ sudo dnf install -y --allowerasing \
   adw-gtk3-theme \
   helium-bin \
   zsh jetbrains-mono-fonts google-noto-color-emoji-fonts starship tmux ripgrep fd-find zoxide bat eza trash-cli fzf yazi \
-  git neovim btop lazygit rbw pinentry-gnome3 jq libnotify power-profiles-daemon rclone wireguard-tools unzip \
+  git neovim btop lazygit pinentry-gnome3 jq libnotify power-profiles-daemon rclone wireguard-tools unzip \
   zathura zathura-pdf-mupdf zathura-cb zathura-zsh-completion imv \
   clang-tools-extra greetd tuigreet keyd \
   meson ninja-build wayland-devel wayland-protocols-devel libxkbcommon-devel cairo-devel inih-devel \
@@ -124,7 +124,7 @@ ln -sf "$HOME/.local/share/cryptomator-cli/bin/cryptomator-cli" "$HOME/.local/bi
 rm -f /tmp/cryptomator-cli.zip
 
 flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-flatpak install --user -y flathub org.onlyoffice.desktopeditors
+flatpak install --user -y flathub org.libreoffice.LibreOffice
 flatpak install --user -y flathub md.obsidian.Obsidian
 flatpak install --user -y flathub io.mpv.Mpv
 flatpak install --user -y flathub org.localsend.localsend_app
@@ -191,6 +191,11 @@ fi
 if [ -f "$SCRIPT_DIR/.config/keyd/default.conf" ]; then
   sudo mkdir -p /etc/keyd
   sudo install -m 0644 "$SCRIPT_DIR/.config/keyd/default.conf" /etc/keyd/default.conf
+  if [ -f "$SCRIPT_DIR/.config/keyd/limit-stack.conf" ]; then
+    sudo mkdir -p /etc/systemd/system/keyd.service.d
+    sudo install -m 0644 "$SCRIPT_DIR/.config/keyd/limit-stack.conf" /etc/systemd/system/keyd.service.d/limit-stack.conf
+    sudo systemctl daemon-reload
+  fi
   sudo systemctl enable --now keyd
 fi
 

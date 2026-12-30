@@ -1,4 +1,4 @@
-set recolor true
+set recolor false
 set recolor-keephue true
 set recolor-lightcolor "#24283b"
 set recolor-darkcolor "#c0caf5"

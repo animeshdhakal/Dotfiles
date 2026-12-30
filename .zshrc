@@ -9,6 +9,7 @@ setopt HIST_EXPIRE_DUPS_FIRST
 
 export EDITOR="ms"
 export VISUAL="ms"
+export MANROFFOPT="-c"
 export MANPAGER="sh -c 'col -bx | bat -l man -p'"
 export VIRTUAL_ENV_DISABLE_PROMPT=1
 
@@ -123,3 +124,6 @@ function y() {
 
 # bun completions
 [ -s "/home/animesh/.bun/_bun" ] && source "/home/animesh/.bun/_bun"
+
+# opencode
+export PATH=/home/animesh/.opencode/bin:$PATH

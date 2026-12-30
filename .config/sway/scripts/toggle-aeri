@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Sway's systemd user PATH omits user-local bin dirs.
+export PATH="$HOME/.local/bin:$HOME/.bin:$HOME/bin:$PATH"
+
+app_id="ytm-rs"
+
+state="$(swaymsg -t get_tree --raw | python3 -c '
+import json, sys
+target = sys.argv[1]
+def walk(node):
+    if node.get("app_id") == target:
+        return "focused" if node.get("focused") else "exists"
+    for child in node.get("nodes", []) + node.get("floating_nodes", []):
+        res = walk(child)
+        if res:
+            return res
+    return None
+print(walk(json.load(sys.stdin)) or "none")
+' "$app_id")"
+
+case "$state" in
+  focused)
+    swaymsg -q "[app_id=${app_id}] move scratchpad"
+    ;;
+  exists)
+    swaymsg -q "[app_id=${app_id}] move container to workspace current, focus"
+    ;;
+  *)
+    pgrep -x "$app_id" >/dev/null || exec "$HOME/.local/bin/ytm-rs"
+    ;;
+esac
