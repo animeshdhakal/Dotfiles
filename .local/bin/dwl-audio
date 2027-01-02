@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+export PATH="$HOME/.local/bin:$HOME/.bin:$HOME/bin:$PATH"
+
 default_id="$(wpctl inspect @DEFAULT_AUDIO_SINK@ 2>/dev/null | awk -F'[ ,]' '/^id /{print $2; exit}' || true)"
 
 menu_lines="$(pw-dump | python3 -c "
@@ -31,11 +33,27 @@ if [ -z "$menu_lines" ]; then
 fi
 
 lines_count="$(printf '%s\n' "$menu_lines" | wc -l)"
-choice="$(printf '%s\n' "$menu_lines" | fuzzel --dmenu --prompt="Audio: " --lines="$lines_count" || true)"
+choice="$(printf '%s\n' "$menu_lines" | fuzzel --dmenu \
+  --prompt="Audio: " \
+  --width=48 \
+  --lines="$lines_count" \
+  --font="JetBrainsMono Nerd Font:size=10" \
+  --background-color=24283bee \
+  --text-color=c0caf5ff \
+  --prompt-color=7aa2f7ff \
+  --match-color=7aa2f7ff \
+  --selection-color=2e3c64ff \
+  --selection-text-color=c0caf5ff \
+  --selection-match-color=7dcfffff \
+  --border-color=414868ff \
+  --border-width=1 \
+  --border-radius=0 || true)"
 
-if [ -n "$choice" ]; then
-  sink_id="$(printf '%s\n' "$choice" | sed -n 's/.*\[\([0-9][0-9]*\)\]$/\1/p')"
-  if [ -n "$sink_id" ]; then
-    wpctl set-default "$sink_id"
-  fi
+[ -n "$choice" ] || exit 0
+
+sink_id="$(printf '%s\n' "$choice" | sed -n 's/.*\[\([0-9][0-9]*\)\]$/\1/p')"
+if [ -n "$sink_id" ]; then
+  wpctl set-default "$sink_id"
+  pid_file="${XDG_RUNTIME_DIR:-/tmp}/dwlb-status.pid"
+  [ -r "$pid_file" ] && kill -USR1 "$(cat "$pid_file")" 2>/dev/null || true
 fi

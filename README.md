@@ -1,12 +1,14 @@
 # Dotfiles
 
-Linux (Aurora Fedora Remix / Sway) configuration files. The repository root mirrors `$HOME`, so `.zshrc` belongs at `~/.zshrc` and `.config/sway/config` at `~/.config/sway/config`.
+Linux (Aurora Fedora Remix / dwl) configuration files. The repository root mirrors `$HOME`, so `.zshrc` belongs at `~/.zshrc` and `.local/bin/dwl-session` at `~/.local/bin/dwl-session`.
 
 ```
 dotfiles/
-├── .bin/             # User scripts (symlinked to ~/.bin)
-├── .config/          # Configs (dunst, fontconfig, foot, fuzzel, keyd, mitos, starship, sway/scripts, systemd, waybar, wl-kbptr, xdg-desktop-portal, yazi)
-├── greetd/           # greetd + tuigreet config, environments, and PAM config
+├── .config/          # Configs (bat, btop, environment.d, fnott, fontconfig, foot, fuzzel, imv, kanshi, keyd, lazygit, mitos, starship, systemd, wl-kbptr, xdg-desktop-portal, xdg-desktop-portal-termfilechooser, yazi, zathura)
+├── .local/bin/       # dwl session and utility scripts (dwl-session, dwlb-status, dwl-audio, dwl-clip, dwl-emoji, dwl-keybinds, dwl-lock, dwl-power, dwl-shot)
+├── dwl/              # dwl v0.9 config.h and dwl.patch
+├── dwlb/             # dwlb config.h and dwlb.patch
+├── greetd/           # greetd + tuigreet config, dwl.desktop, environments, and PAM config
 ├── Pictures/         # Wallpapers (background.jpg)
 ├── .tmux.conf
 ├── .zshrc
@@ -29,29 +31,26 @@ To remove unneeded default desktop apps afterward:
 
 ## Shortcuts
 
-### Sway (`Super` = `Mod4`)
-
-Convention (strict modifier layers): `Super` = core/WM/focus/layout/workspaces/pointer, `Super+Shift` = move/spatial (+ reload/exit), `Super+Alt` = apps & TUIs, `Super+Ctrl` = system/menus/utilities (`+Shift` = all/full, `+Alt` = alt variant).
+### dwl (`Super` = `Mod4`)
 
 | Group | Shortcut | Action |
 |---|---|---|
-| Core | `Super+Return` / `Super+Space` / `Super+q` | Terminal / launcher / close window |
+| Core | `Super+Return` / `Super+Space` / `Super+q` | Terminal (`foot`) / launcher (`wmenu-run`) / close window |
 | Core | `Super+/` / `Super+.` | Keybinds cheatsheet / emoji picker |
-| Windows | `Super+hjkl` / `Super+Shift+hjkl` | Focus / move window |
-| Windows | `Super+a` / `Super+r` | Focus parent / resize mode (`hjkl` 30px, `Shift+hjkl` 10px) |
-| Workspaces | `Super+1..0` / `Super+Shift+1..0` | Switch / move to workspace |
-| Workspaces | `Super+Tab` / `Super+[` / `Super+]` | Back & forth / prev / next workspace |
-| Workspaces | `Super+Shift+[` / `Super+Shift+]` | Move window to prev / next workspace & follow |
-| Outputs | `Super+o` / `Shift+o` / `Ctrl+o` | Focus output / move window / move workspace |
-| Layout | `Super+b` / `v` / `s` / `w` / `e` | Split H / V / stacking / tabbed / toggle |
-| Layout | `Super+f` / `t` / `-` / `Shift+-` | Fullscreen / floating / show / move scratchpad |
-| Session | `Super+Shift+c` / `Super+Shift+e` | Reload / exit Sway |
+| Windows | `Super+hjkl` / Arrows | Focus prev / next window (or monitor left / right) |
+| Windows | `Super+Shift+hjkl` / `Super+Shift+Return` | Move window in layout / promote to master (zoom) |
+| Resize | `Super+r` | Resize mode (`h/l` master ±5%, `Shift` ±1%; `j/k` master count; `Enter/Esc/q` exit) |
+| Layout | `Super+e` / `w` / `Shift+f` / `Shift+Space` | Tile / monocle / floating / toggle previous layout |
+| Layout | `Super+t` / `f` | Toggle floating / fullscreen |
+| Tags | `Super+1..5` / `Super+6..0` | Laptop (`eDP-1`) / external monitor tags |
+| Tags | `Super+Shift+1..5` / `Super+Shift+6..0` | Move window to laptop / external monitor tags |
+| Tags | `Super+Tab` | Toggle previous tag on current monitor |
+| Monitors | `Super+o` / `Super+Shift+o` | Focus / move window to other monitor |
+| Mouse | `Super+Left Drag` / `Right Drag` / `Middle Click` | Move (auto-floats) / resize / toggle floating |
 | Pointer | `Super+u` / `Super+i` | `wl-kbptr` grid click / scroll |
-| Apps | `Super+Alt+b` / `f` / `m` / `r` / `y` | Browser / files (`yazi`) / mail (`aerc`) / resources (`btop`) / music (`Aeri`) |
-| System | `Super+Ctrl+a` / `b` / `w` / `d` | Audio / Bluetooth (`bluetui`) / Wi-Fi (`nmtui`) / display mode |
-| System | `Super+Ctrl+v` / `t` / `l` / `p` | Clipboard / touchpad toggle / lock / power menu |
-| Screenshots | `Super+Ctrl+s` / `Ctrl+Shift+s` / `Ctrl+Alt+s` | Region / full / window |
-| Notifications | `Super+Ctrl+n` / `Ctrl+Shift+n` / `Ctrl+Alt+n` / `Ctrl+h` | Close / close all / toggle DND / history |
+| System | `Super+Ctrl+a` / `v` / `l` / `p` / `e` | Audio output / clipboard / lock (`waylock`) / power menu / exit `dwl` |
+| Screenshots | `Super+Ctrl+s` / `Super+Ctrl+Shift+s` | Region / full screen screenshot |
+| Media | `XF86Audio*` / `XF86MonBrightness*` / `XF86KbdBrightness*` | Volume / mute / media / screen & keyboard backlight |
 
 ### tmux (`Prefix` = `Ctrl+a`)
 

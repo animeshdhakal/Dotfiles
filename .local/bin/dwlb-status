@@ -1,0 +1,103 @@
+#!/bin/sh
+# Lightweight monochrome status loop for dwlb (supports instant refresh via SIGUSR1)
+
+SEP="^fg(#333333)  │  "
+PIDFILE="${XDG_RUNTIME_DIR:-/tmp}/dwlb-status.pid"
+echo "$$" > "$PIDFILE"
+trap 'rm -f "$PIDFILE"; exit 0' EXIT INT TERM
+
+WIFI_CACHE=""
+WIFI_TICK=0
+
+get_wifi() {
+	ssid=$(nmcli -t -f active,ssid dev wifi 2>/dev/null | sed -n 's/^yes://p' | head -n 1)
+	if [ -n "$ssid" ]; then
+		printf '^fg(#888888)󰤨 ^fg(#a3a3a3)%s' "$ssid"
+	else
+		printf '^fg(#555555)󰤭 off'
+	fi
+}
+
+get_vol() {
+	out=$(wpctl get-volume @DEFAULT_AUDIO_SINK@ 2>/dev/null) || return
+	case "$out" in
+		*MUTED*)
+			printf '^fg(#666666)󰖁 mute'
+			;;
+		*)
+			pct=$(awk '{printf "%d", $2 * 100 + 0.5}' <<EOF
+$out
+EOF
+)
+			if [ "${pct:-0}" -ge 60 ]; then
+				icon="󰕾"
+			elif [ "${pct:-0}" -ge 20 ]; then
+				icon="󰖀"
+			else
+				icon="󰕿"
+			fi
+			printf '^fg(#888888)%s ^fg(#d4d4d4)%s%%' "$icon" "$pct"
+			;;
+	esac
+}
+
+get_bat() {
+	bat_dir="/sys/class/power_supply/macsmc-battery"
+	[ -r "$bat_dir/capacity" ] || return
+	cap=$(cat "$bat_dir/capacity")
+	stat=$(cat "$bat_dir/status" 2>/dev/null)
+	if [ "$stat" = "Charging" ]; then
+		color="#e5e5e5"
+		icon="󰂄"
+	elif [ "$cap" -le 15 ]; then
+		color="#f5f5f5"
+		icon="󰁺"
+	elif [ "$cap" -le 30 ]; then
+		color="#d4d4d4"
+		icon="󰁼"
+	elif [ "$cap" -le 60 ]; then
+		color="#888888"
+		icon="󰁾"
+	elif [ "$cap" -le 85 ]; then
+		color="#888888"
+		icon="󰂁"
+	else
+		color="#888888"
+		icon="󰁹"
+	fi
+	printf '^fg(%s)%s ^fg(#d4d4d4)%s%%' "$color" "$icon" "$cap"
+}
+
+get_time() {
+	d=$(date '+%a %b %d')
+	t=$(date '+%H:%M')
+	printf '^fg(#888888)󰃭 ^fg(#a3a3a3)%s  ^fg(#888888)󰥔 ^fg(#f5f5f5)%s' "$d" "$t"
+}
+
+push_status() {
+	vol=$(get_vol)
+	bat=$(get_bat)
+	dt=$(get_time)
+	status=""
+	[ -n "$WIFI_CACHE" ] && status="${WIFI_CACHE}"
+	[ -n "$vol" ] && status="${status:+$status$SEP}${vol}"
+	[ -n "$bat" ] && status="${status:+$status$SEP}${bat}"
+	status="${status:+$status$SEP}${dt} "
+	"$HOME/.local/bin/dwlb" -status eDP-1 "$status" >/dev/null 2>&1 || true
+}
+
+FAST_REFRESH=0
+trap 'FAST_REFRESH=1' USR1
+
+while true; do
+	if [ "$FAST_REFRESH" -eq 0 ] && { [ -z "$WIFI_CACHE" ] || [ "$WIFI_TICK" -ge 3 ]; }; then
+		WIFI_CACHE=$(get_wifi)
+		WIFI_TICK=0
+	elif [ "$FAST_REFRESH" -eq 0 ]; then
+		WIFI_TICK=$((WIFI_TICK + 1))
+	fi
+	FAST_REFRESH=0
+	push_status
+	sleep 5 &
+	wait $! 2>/dev/null || true
+done

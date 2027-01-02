@@ -1,0 +1,59 @@
+diff --git a/dwlb.c b/dwlb.c
+index faab2d9..e212a73 100644
+--- a/dwlb.c
++++ b/dwlb.c
+@@ -405,7 +405,7 @@ draw_frame(Bar *bar)
+ 		const bool occupied = bar->ctags & 1 << i;
+ 		const bool urgent = bar->urg & 1 << i;
+ 		
+-		if (hide_vacant && !active && !occupied && !urgent)
++		if (hide_vacant && !active)
+ 			continue;
+ 
+ 		pixman_color_t *fg_color = urgent ? &urgent_fg_color : (active ? &active_fg_color : (occupied ? &occupied_fg_color : &inactive_fg_color));
+@@ -444,10 +444,6 @@ draw_frame(Bar *bar)
+ 			      bar->width, bar->height, bar->textpadding, NULL, 0);
+ 	}
+ 	
+-	x = draw_text(bar->layout, x, y, foreground, foreground_mask, background,
+-		      &inactive_fg_color, &inactive_bg_color, bar->width,
+-		      bar->height, bar->textpadding, NULL, 0);
+-	
+ 	uint32_t status_width = TEXT_WIDTH(bar->status.text, bar->width - x, bar->textpadding);
+ 	draw_text(bar->status.text, bar->width - status_width, y, foreground, foreground_mask,
+ 		  background, &inactive_fg_color, &inactive_bg_color,
+@@ -545,6 +541,9 @@ cleanup(void)
+ 		unlink(socketpath);
+ }
+ 
++static void show_bar(Bar *bar);
++static void hide_bar(Bar *bar);
++
+ static void
+ output_name(void *data, struct zxdg_output_v1 *xdg_output, const char *name)
+ {
+@@ -554,6 +553,15 @@ output_name(void *data, struct zxdg_output_v1 *xdg_output, const char *name)
+ 		free(bar->xdg_output_name);
+ 	if (!(bar->xdg_output_name = strdup(name)))
+ 		EDIE("strdup");
++
++	if (only_output && only_output[0]) {
++		if (strcmp(name, only_output) == 0) {
++			if (!hidden && bar->hidden)
++				show_bar(bar);
++		} else if (!bar->hidden) {
++			hide_bar(bar);
++		}
++	}
+ }
+ 
+ static void
+@@ -1006,7 +1014,7 @@ setup_bar(Bar *bar)
+ 	bar->height = height * buffer_scale;
+ 	bar->textpadding = textpadding;
+ 	bar->bottom = bottom;
+-	bar->hidden = hidden;
++	bar->hidden = (only_output && only_output[0]) ? true : hidden;
+ 
+ 	bar->xdg_output = zxdg_output_manager_v1_get_xdg_output(output_manager, bar->wl_output);
+ 	if (!bar->xdg_output)

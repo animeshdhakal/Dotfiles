@@ -10,3 +10,4 @@ set inputbar-bg "#1d202f"
 set inputbar-fg "#c0caf5"
 set highlight-color "rgba(122,162,247,0.35)"
 set highlight-active-color "rgba(224,175,104,0.45)"
+set selection-clipboard clipboard

@@ -1,0 +1,23 @@
+#!/bin/sh
+export PATH="$HOME/.local/bin:$HOME/.bin:$HOME/.bun/bin:$HOME/.cargo/bin:$PATH"
+export XDG_CURRENT_DESKTOP=dwl
+
+# Terminate session helper processes cleanly (prevents stale colored/duplicate bars)
+cleanup() {
+	pkill -u "$USER" -f "$HOME/.local/bin/dwlb-status" 2>/dev/null || true
+	pkill -u "$USER" -f "$HOME/.local/bin/fnott" 2>/dev/null || true
+	pkill -u "$USER" -x kanshi 2>/dev/null || true
+	pkill -u "$USER" -f 'wl-paste --type (text|image) --watch cliphist store' 2>/dev/null || true
+}
+cleanup
+trap cleanup EXIT INT TERM
+
+"$HOME/.local/bin/dwl" -s '
+	dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP=dwl </dev/null >/dev/null 2>&1 || true
+	"$HOME/.local/bin/fnott" </dev/null >/dev/null 2>&1 &
+	wl-paste --type text --watch cliphist store </dev/null >/dev/null 2>&1 &
+	wl-paste --type image --watch cliphist store </dev/null >/dev/null 2>&1 &
+	command -v kanshi >/dev/null 2>&1 && kanshi </dev/null >/dev/null 2>&1 &
+	"$HOME/.local/bin/dwlb-status" </dev/null >/dev/null 2>&1 &
+	exec "$HOME/.local/bin/dwlb"
+'

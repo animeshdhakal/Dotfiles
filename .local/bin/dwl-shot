@@ -1,0 +1,26 @@
+#!/bin/sh
+set -eu
+
+mode="${1:-region}"
+dir="$HOME/Pictures/Screenshots"
+mkdir -p "$dir"
+file="$dir/shot-$(date '+%Y-%m-%d_%H-%M-%S').png"
+
+case "$mode" in
+	region)
+		geom=$(slurp 2>/dev/null || true)
+		[ -n "$geom" ] || exit 0
+		grim -g "$geom" "$file"
+		;;
+	full)
+		grim "$file"
+		;;
+	*)
+		echo "Usage: dwl-shot {region|full}" >&2
+		exit 1
+		;;
+esac
+
+wl-copy --type image/png < "$file"
+command -v notify-send >/dev/null 2>&1 && \
+	notify-send -i "$file" "Screenshot saved" "$(basename "$file") (copied)" || true

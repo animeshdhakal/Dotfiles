@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+export PATH="$HOME/.local/bin:$HOME/.bin:$HOME/bin:$PATH"
+
+choice="$(printf "Lock\nSuspend\nLogout\nReboot\nShutdown\n" | fuzzel --dmenu \
+  --prompt="Power: " \
+  --width=28 \
+  --lines=5 \
+  --font="JetBrainsMono Nerd Font:size=10" \
+  --background-color=24283bee \
+  --text-color=c0caf5ff \
+  --prompt-color=7aa2f7ff \
+  --match-color=7aa2f7ff \
+  --selection-color=2e3c64ff \
+  --selection-text-color=c0caf5ff \
+  --selection-match-color=7dcfffff \
+  --border-color=414868ff \
+  --border-width=1 \
+  --border-radius=0 || true)"
+
+case "$choice" in
+  Lock)
+    exec "$HOME/.local/bin/dwl-lock"
+    ;;
+  Suspend)
+    systemctl suspend
+    ;;
+  Logout)
+    pkill -u "$USER" -x dwl
+    ;;
+  Reboot)
+    systemctl reboot
+    ;;
+  Shutdown)
+    systemctl poweroff
+    ;;
+esac

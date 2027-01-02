@@ -1,0 +1,8 @@
+#!/bin/sh
+pgrep -x waylock >/dev/null && exit 0
+exec "$HOME/.local/bin/waylock" \
+	-ignore-empty-password \
+	-init-color 0x24283b \
+	-input-color 0x2e3c64 \
+	-input-alt-color 0x414868 \
+	-fail-color 0xf7768e

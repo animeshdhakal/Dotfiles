@@ -1,18 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Toggle mode (open clip-menu in foot, or kill existing instance)
+export PATH="$HOME/.local/bin:$PATH"
+self="$HOME/.local/bin/dwl-clip"
+
+# Toggle mode (open centered floating foot window, or close existing instance)
 if [ "${1:-}" = "--toggle" ]; then
-  self="$HOME/.config/sway/scripts/clip-menu"
   app_id="clip-menu"
   pattern="^foot --app-id=${app_id}( |$)"
-  exists="$(swaymsg -t get_tree 2>/dev/null | jq -r '([.. | objects | select(.app_id? == "clip-menu") | "exists"][0]) // "none"')"
-  if [ "$exists" != "none" ] || pgrep -f "$pattern" >/dev/null; then
-    swaymsg -q "[app_id=${app_id}] kill" 2>/dev/null || true
-    for _ in $(seq 1 20); do
-      pgrep -f "$pattern" >/dev/null || exit 0
-      sleep 0.02
-    done
+  if pgrep -f "$pattern" >/dev/null; then
     pkill -TERM -f "$pattern" 2>/dev/null || true
     exit 0
   fi
@@ -55,7 +51,6 @@ img = Image.open(path)
 print(f"{img.format or 'IMAGE'}  {img.width}x{img.height}  (Ctrl+O: open in imv)")
 img = img.convert("RGB")
 
-# Fit inside max_w x (max_h * 2) preserving aspect ratio
 target_h = max_h * 2
 scale = min(max_w / img.width, target_h / img.height, 1.0)
 nw = max(1, int(img.width * scale))
@@ -69,10 +64,7 @@ for y in range(0, nh, 2):
     row = []
     for x in range(nw):
         r1, g1, b1 = px[x, y]
-        if y + 1 < nh:
-            r2, g2, b2 = px[x, y + 1]
-        else:
-            r2, g2, b2 = r1, g1, b1
+        r2, g2, b2 = px[x, y + 1] if y + 1 < nh else (r1, g1, b1)
         row.append(f"\x1b[38;2;{r1};{g1};{b1};48;2;{r2};{g2};{b2}m▀")
     print("".join(row) + "\x1b[0m")
 PY
@@ -101,38 +93,20 @@ fi
 
 # Paste clipboard into previously focused window after clip-menu closes
 if [ "${1:-}" = "--paste" ]; then
-  export PATH="$HOME/.local/bin:$PATH"
   command -v wtype >/dev/null 2>&1 || exit 0
-  command -v swaymsg >/dev/null 2>&1 || exit 0
+  app_file="${XDG_RUNTIME_DIR:-/tmp}/dwl-focused-appid"
+  pattern="^foot --app-id=clip-menu( |$)"
 
-  focused_app=""
   for _ in $(seq 1 40); do
-    focused_app="$(swaymsg -t get_tree 2>/dev/null | python3 -c '
-import json, sys
-try:
-    tree = json.load(sys.stdin)
-except Exception:
-    sys.exit(0)
-def walk(n):
-    if n.get("focused"):
-        app = n.get("app_id") or (n.get("window_properties") or {}).get("class") or "unknown"
-        print(app)
-        return True
-    for k in ("nodes", "floating_nodes"):
-        for c in n.get(k, []):
-            if walk(c):
-                return True
-    return False
-walk(tree)
-' 2>/dev/null || true)"
-    if [ -n "$focused_app" ] && [ "$focused_app" != "clip-menu" ]; then
-      break
-    fi
+    pgrep -f "$pattern" >/dev/null || break
     sleep 0.025
   done
+  sleep 0.08
 
-  [ -n "$focused_app" ] && [ "$focused_app" != "clip-menu" ] || exit 0
-  sleep 0.05
+  focused_app=""
+  if [ -r "$app_file" ]; then
+    focused_app="$(head -n 1 "$app_file" 2>/dev/null || true)"
+  fi
 
   case "${focused_app,,}" in
     foot|footclient|alacritty|kitty|org.wezfurlong.wezterm|com.mitchellh.ghostty|org.gnome.Terminal|konsole|xterm|urxvt|st-256color)
@@ -145,7 +119,7 @@ walk(tree)
   exit 0
 fi
 
-self="$HOME/.config/sway/scripts/clip-menu"
+# Main picker UI (Tokyo Night Storm)
 mapfile -t result < <(
   cliphist list | fzf \
     --prompt="Clipboard ❯ " \

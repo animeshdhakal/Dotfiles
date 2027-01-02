@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Tokyo Night Storm centered shortcuts cheat sheet / search for dwl
+fuzzel --dmenu \
+  --prompt="Shortcuts: " \
+  --width=64 \
+  --lines=18 \
+  --font="JetBrainsMono Nerd Font:size=10" \
+  --background-color=24283bee \
+  --text-color=c0caf5ff \
+  --prompt-color=7aa2f7ff \
+  --match-color=7aa2f7ff \
+  --selection-color=2e3c64ff \
+  --selection-text-color=c0caf5ff \
+  --selection-match-color=7dcfffff \
+  --border-color=414868ff \
+  --border-width=1 \
+  --border-radius=0 <<'EOF' >/dev/null || true
+Super + Return          Open terminal (foot)
+Super + Space           App launcher (wmenu-run)
+Super + /               Shortcuts search (this menu)
+Super + .               Emoji picker (auto-paste)
+Super + Ctrl + v        Clipboard history (image preview + auto-paste)
+Super + Ctrl + s        Screenshot region (slurp + grim, copies to clipboard)
+Super + Ctrl + Shift + s Screenshot full screen (copies to clipboard)
+Super + Ctrl + l        Lock screen (waylock)
+Super + Ctrl + a        Switch audio output
+Super + Ctrl + p        Power menu (lock/suspend/logout/reboot/shutdown)
+Super + q               Close focused window
+Super + Ctrl + e        Exit dwl (back to tuigreet)
+Super + u               Keyboard pointer (wl-kbptr grid)
+Super + i               Keyboard pointer (wl-kbptr scroll)
+Super + h / Left        Focus prev window (or monitor left)
+Super + l / Right       Focus next window (or monitor right)
+Super + k / Up          Focus prev window in stack
+Super + j / Down        Focus next window in stack
+Super + Shift + h / k   Move window up/left in layout
+Super + Shift + l / j   Move window down/right in layout
+Super + Shift + Return  Promote focused window to master (zoom)
+Super + r               Enter resize mode (amber border)
+  [resize] h / l        Shrink / grow master (±5%, Shift = ±1%)
+  [resize] j / k        Decrease / increase master count
+  [resize] Enter/Esc/q  Exit resize mode (or Super + r)
+Super + e               Tile layout
+Super + w               Monocle layout
+Super + Shift + f       Floating layout
+Super + Shift + Space   Toggle previous layout
+Super + t               Toggle floating on focused window
+Super + f               Toggle fullscreen
+Super + o               Focus other monitor
+Super + Shift + o       Move focused window to other monitor
+Super + Tab             Toggle previous tag on current monitor
+Super + 1..5            Switch to laptop (eDP-1) tag 1..5
+Super + 6..0            Switch to external monitor tag 6..0
+Super + Shift + 1..5    Move window to laptop (eDP-1) tag 1..5
+Super + Shift + 6..0    Move window to external monitor tag 6..0
+Super + Left Drag       Move window (auto-floats)
+Super + Right Drag      Resize window
+Super + Middle Click    Toggle floating
+XF86AudioRaise/Lower    Volume ±5% (instant bar update)
+XF86AudioMute/MicMute   Toggle speaker / mic mute
+XF86MonBrightness+/-    Screen brightness ±1%
+XF86KbdBrightness+/-    Keyboard backlight ±10%
+XF86AudioPlay/Next/Prev Media controls (playerctl)
+Ctrl + Alt + F1..F12    Switch VT
+EOF

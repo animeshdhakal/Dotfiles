@@ -7,11 +7,10 @@ sudo dnf copr enable -y imput/helium
 sudo dnf copr enable -y atim/starship
 sudo dnf copr enable -y lihaohong/yazi
 sudo dnf copr enable -y alternateved/keyd
-sudo dnf copr enable -y sdegler/hyprland
 
 sudo dnf install -y --allowerasing \
-  sway sway-config-upstream swaybg swayidle hyprlock \
-  waybar foot fuzzel dunst \
+  kanshi wmenu \
+  foot fuzzel \
   wl-clipboard cliphist chafa grim slurp brightnessctl wl-mirror playerctl \
   xdg-desktop-portal xdg-desktop-portal-gtk xdg-desktop-portal-wlr polkit \
   mate-polkit gnome-keyring gnome-keyring-pam \
@@ -21,7 +20,7 @@ sudo dnf install -y --allowerasing \
   git neovim btop lazygit pinentry-gnome3 jq libnotify power-profiles-daemon rclone wireguard-tools unzip \
   zathura zathura-pdf-mupdf zathura-cb zathura-zsh-completion imv \
   clang-tools-extra greetd tuigreet keyd \
-  meson ninja-build wayland-devel wayland-protocols-devel libxkbcommon-devel cairo-devel inih-devel \
+  meson ninja-build zig pam-devel wayland-devel wayland-protocols-devel libxkbcommon-devel libinput-devel wlroots-devel fcft-devel tllist-devel dbus-devel libpng-devel cairo-devel inih-devel \
   docker-ce docker-cli docker-compose docker-buildx
 
 mkdir -p "$HOME/.local/share/fonts/JetBrainsMonoNerdFont"
@@ -32,7 +31,7 @@ rm -f /tmp/JetBrainsMono.zip
 curl -fsSL "https://raw.githubusercontent.com/googlefonts/noto-emoji/v2.047/fonts/NotoColorEmoji.ttf" -o "$HOME/.local/share/fonts/NotoColorEmoji.ttf"
 fc-cache -f
 
-# Build Unicode emoji list for ~/.config/sway/scripts/emoji-menu (Super + .)
+# Build Unicode emoji list for ~/.local/bin/dwl-emoji (Super + .)
 mkdir -p "$HOME/.local/share"
 curl -fsSL "https://unicode.org/Public/emoji/latest/emoji-test.txt" | python3 -c '
 import os, sys
@@ -88,6 +87,57 @@ install -m 0755 "$tmp_lsp/taplo" "$HOME/.local/bin/"
 curl -fsSL -o "$HOME/.local/bin/marksman" "https://github.com/artempyanykh/marksman/releases/latest/download/marksman-linux-arm64"
 chmod 0755 "$HOME/.local/bin/marksman"
 rm -rf "$tmp_lsp"
+
+# Build & install dwl (v0.9), dwlb, fnott (1.8.0), and waylock (v1.6.0)
+mkdir -p "$HOME/Developer" "$HOME/.local/bin"
+
+if [ ! -d "$HOME/Developer/dwl" ]; then
+  git clone https://codeberg.org/dwl/dwl.git "$HOME/Developer/dwl"
+fi
+(
+  cd "$HOME/Developer/dwl"
+  git checkout -f v0.9
+  [ -f "$SCRIPT_DIR/dwl/dwl.patch" ] && git apply "$SCRIPT_DIR/dwl/dwl.patch"
+  [ -f "$SCRIPT_DIR/dwl/config.h" ] && cp "$SCRIPT_DIR/dwl/config.h" config.h
+  rm -f dwl
+  make -j"$(nproc)" dwl
+  install -Dm755 dwl "$HOME/.local/bin/dwl"
+)
+
+if [ ! -d "$HOME/Developer/dwlb" ]; then
+  git clone https://github.com/kolunmi/dwlb.git "$HOME/Developer/dwlb"
+fi
+(
+  cd "$HOME/Developer/dwlb"
+  git checkout -f -- dwlb.c
+  [ -f "$SCRIPT_DIR/dwlb/dwlb.patch" ] && git apply "$SCRIPT_DIR/dwlb/dwlb.patch"
+  [ -f "$SCRIPT_DIR/dwlb/config.h" ] && cp "$SCRIPT_DIR/dwlb/config.h" config.h
+  rm -f dwlb dwlb.o
+  make -j"$(nproc)"
+  install -Dm755 dwlb "$HOME/.local/bin/dwlb"
+)
+
+if [ ! -d "$HOME/Developer/fnott" ]; then
+  git clone --branch 1.8.0 --depth 1 https://codeberg.org/dnkl/fnott.git "$HOME/Developer/fnott"
+fi
+(
+  cd "$HOME/Developer/fnott"
+  rm -rf build
+  meson setup build --prefix="$HOME/.local" -Ddocs=disabled
+  ninja -C build
+  install -Dm755 build/fnott "$HOME/.local/bin/fnott"
+  install -Dm755 build/fnottctl "$HOME/.local/bin/fnottctl"
+)
+
+if [ ! -d "$HOME/Developer/waylock" ]; then
+  git clone https://codeberg.org/ifreund/waylock.git "$HOME/Developer/waylock"
+fi
+(
+  cd "$HOME/Developer/waylock"
+  git checkout -f v1.6.0
+  zig build -Doptimize=ReleaseSafe -Dllvm=true --prefix "$HOME/.local" install
+  sudo install -Dm644 pam.d/waylock /etc/pam.d/waylock
+)
 
 mkdir -p "$HOME/.local/src"
 if [ ! -d "$HOME/.local/src/wl-kbptr" ]; then
@@ -160,8 +210,9 @@ for f in "$SCRIPT_DIR/.bin/"*; do
   chmod +x "$f"
   link_dot "$f" "$HOME/.bin/$(basename "$f")"
 done
-for f in "$SCRIPT_DIR/.config/sway/scripts/"*; do
+for f in "$SCRIPT_DIR/.local/bin/"*; do
   chmod +x "$f"
+  link_dot "$f" "$HOME/.local/bin/$(basename "$f")"
 done
 shopt -u nullglob
 
@@ -205,6 +256,10 @@ if [ -d "$SCRIPT_DIR/greetd" ]; then
     "$SCRIPT_DIR/greetd/environments" \
     /etc/greetd/
   sudo install -m 0644 "$SCRIPT_DIR/greetd/pam-greetd" /etc/pam.d/greetd
+  if [ -f "$SCRIPT_DIR/greetd/dwl.desktop" ]; then
+    sudo mkdir -p /etc/greetd/wayland-sessions
+    sudo install -m 0644 "$SCRIPT_DIR/greetd/dwl.desktop" /etc/greetd/wayland-sessions/dwl.desktop
+  fi
   guser=$(id -u greetd >/dev/null 2>&1 && echo greetd || echo greeter)
   sudo sed -i "s/^user = .*/user = \"$guser\"/" /etc/greetd/config.toml
   if [ -d /var/lib/greetd ] && [ ! -f /var/lib/greetd/tuigreet-lastuser ]; then

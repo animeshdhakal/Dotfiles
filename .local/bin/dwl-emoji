@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+export PATH="$HOME/.local/bin:$HOME/.bin:$HOME/bin:$PATH"
+
+emoji_file="$HOME/.local/share/emojis.txt"
+if [ ! -f "$emoji_file" ]; then
+  command -v notify-send >/dev/null 2>&1 && notify-send "Emoji menu" "Missing $emoji_file"
+  exit 1
+fi
+
+choice="$(fuzzel --dmenu \
+  --prompt="Emoji: " \
+  --width=56 \
+  --lines=12 \
+  --font="JetBrainsMono Nerd Font:size=10,Noto Color Emoji:size=10" \
+  --background-color=24283bee \
+  --text-color=c0caf5ff \
+  --prompt-color=7aa2f7ff \
+  --match-color=7aa2f7ff \
+  --selection-color=2e3c64ff \
+  --selection-text-color=c0caf5ff \
+  --selection-match-color=7dcfffff \
+  --border-color=414868ff \
+  --border-width=1 \
+  --border-radius=0 \
+  < "$emoji_file" || true)"
+
+[ -n "$choice" ] || exit 0
+
+emoji="${choice%%  *}"
+printf '%s' "$emoji" | wl-copy
+
+if command -v wtype >/dev/null 2>&1; then
+  sleep 0.06
+  app_file="${XDG_RUNTIME_DIR:-/tmp}/dwl-focused-appid"
+  focused_app=""
+  if [ -r "$app_file" ]; then
+    focused_app="$(head -n 1 "$app_file" 2>/dev/null || true)"
+  fi
+
+  case "${focused_app,,}" in
+    foot|footclient|alacritty|kitty|org.wezfurlong.wezterm|com.mitchellh.ghostty|org.gnome.Terminal|konsole|xterm|urxvt|st-256color)
+      wtype -M ctrl -M shift -k v -m shift -m ctrl >/dev/null 2>&1 || true
+      ;;
+    *)
+      wtype -M ctrl -k v -m ctrl >/dev/null 2>&1 || true
+      ;;
+  esac
+fi
