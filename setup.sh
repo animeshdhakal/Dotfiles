@@ -3,11 +3,11 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-sudo dnf copr enable -y imput/helium
 sudo dnf copr enable -y atim/starship
 sudo dnf copr enable -y lihaohong/yazi
 sudo dnf copr enable -y alternateved/keyd
 
+sudo dnf config-manager addrepo --overwrite --from-repofile=https://brave-browser-rpm-release.s3.brave.com/brave-browser.repo
 sudo dnf install -y --allowerasing \
   kanshi wmenu \
   foot fuzzel \
@@ -15,12 +15,12 @@ sudo dnf install -y --allowerasing \
   xdg-desktop-portal xdg-desktop-portal-gtk xdg-desktop-portal-wlr polkit \
   mate-polkit gnome-keyring gnome-keyring-pam \
   adw-gtk3-theme \
-  helium-bin \
+  brave-origin \
   zsh jetbrains-mono-fonts google-noto-color-emoji-fonts starship tmux ripgrep fd-find zoxide bat eza trash-cli fzf yazi \
   git neovim btop lazygit pinentry-gnome3 jq libnotify power-profiles-daemon rclone wireguard-tools unzip \
   zathura zathura-pdf-mupdf zathura-cb zathura-zsh-completion imv \
   clang-tools-extra greetd tuigreet keyd \
-  meson ninja-build zig pam-devel wayland-devel wayland-protocols-devel libxkbcommon-devel libinput-devel wlroots-devel fcft-devel tllist-devel dbus-devel libpng-devel cairo-devel inih-devel \
+  meson ninja-build zig pam-devel wayland-devel wayland-protocols-devel libxkbcommon-devel libinput-devel wlroots-devel fcft-devel tllist-devel dbus-devel libjpeg-turbo-devel libpng-devel cairo-devel inih-devel \
   docker-ce docker-cli docker-compose docker-buildx
 
 mkdir -p "$HOME/.local/share/fonts/JetBrainsMonoNerdFont"
@@ -135,9 +135,18 @@ fi
 (
   cd "$HOME/Developer/waylock"
   git checkout -f v1.6.0
+  git clean -fd src
+  [ -f "$SCRIPT_DIR/waylock/waylock.patch" ] && git apply "$SCRIPT_DIR/waylock/waylock.patch"
   zig build -Doptimize=ReleaseSafe -Dllvm=true --prefix "$HOME/.local" install
   sudo install -Dm644 pam.d/waylock /etc/pam.d/waylock
 )
+
+if [ -d "$SCRIPT_DIR/dwl-bg" ]; then
+  make -C "$SCRIPT_DIR/dwl-bg" \
+    WAYLOCK_SRC="$HOME/Developer/waylock/src" \
+    LAYER_SHELL_XML="$HOME/Developer/dwl/protocols/wlr-layer-shell-unstable-v1.xml" \
+    clean install
+fi
 
 mkdir -p "$HOME/.local/src"
 if [ ! -d "$HOME/.local/src/wl-kbptr" ]; then

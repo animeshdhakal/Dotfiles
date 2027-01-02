@@ -19,6 +19,11 @@ fuzzel --dmenu \
   --border-radius=0 <<'EOF' >/dev/null || true
 Super + Return          Open terminal (foot)
 Super + Space           App launcher (wmenu-run)
+Super + Alt + b         Browser (brave-origin)
+Super + Alt + f         File manager (yazi)
+Super + Alt + y         YouTube Music (ytm-rs)
+Super + Alt + m         Mail client (aerc)
+Super + Alt + r         System monitor (btop)
 Super + /               Shortcuts search (this menu)
 Super + .               Emoji picker (auto-paste)
 Super + Ctrl + v        Clipboard history (image preview + auto-paste)
@@ -27,6 +32,7 @@ Super + Ctrl + Shift + s Screenshot full screen (copies to clipboard)
 Super + Ctrl + l        Lock screen (waylock)
 Super + Ctrl + a        Switch audio output
 Super + Ctrl + p        Power menu (lock/suspend/logout/reboot/shutdown)
+Super + Ctrl + d        Toggle display mirror (wl-mirror)
 Super + q               Close focused window
 Super + Ctrl + e        Exit dwl (back to tuigreet)
 Super + u               Keyboard pointer (wl-kbptr grid)

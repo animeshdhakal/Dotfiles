@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if pkill -x wl-mirror 2>/dev/null; then
+  exit 0
+fi
+
+ext=""
+for s in /sys/class/drm/card*-*/status; do
+  [ -r "$s" ] || continue
+  [ "$(cat "$s")" = "connected" ] || continue
+  name="$(basename "$(dirname "$s")")"
+  name="${name#card*-}"
+  if [ "$name" != "eDP-1" ]; then
+    ext="$name"
+    break
+  fi
+done
+
+if [ -z "$ext" ]; then
+  command -v notify-send >/dev/null 2>&1 && notify-send "dwl-mirror" "No external display connected"
+  exit 1
+fi
+
+exec wl-mirror --fullscreen-output "$ext" eDP-1

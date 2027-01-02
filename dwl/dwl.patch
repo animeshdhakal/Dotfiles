@@ -1,5 +1,5 @@
 diff --git a/dwl.c b/dwl.c
-index 4cfd0fd..9f6d8b4 100644
+index 4cfd0fd..8044567 100644
 --- a/dwl.c
 +++ b/dwl.c
 @@ -58,6 +58,7 @@
@@ -10,7 +10,16 @@ index 4cfd0fd..9f6d8b4 100644
  #include <wlr/types/wlr_viewporter.h>
  #include <wlr/types/wlr_virtual_keyboard_v1.h>
  #include <wlr/types/wlr_virtual_pointer_v1.h>
-@@ -259,6 +260,11 @@ typedef struct {
+@@ -248,6 +249,8 @@ typedef struct {
+ 	uint32_t tags;
+ 	int isfloating;
+ 	int monitor;
++	int width;
++	int height;
+ } Rule;
+ 
+ typedef struct {
+@@ -259,6 +262,11 @@ typedef struct {
  	struct wl_listener destroy;
  } SessionLock;
  
@@ -22,7 +31,7 @@ index 4cfd0fd..9f6d8b4 100644
  /* function declarations */
  static void applybounds(Client *c, struct wlr_box *bbox);
  static void applyrules(Client *c);
-@@ -289,6 +295,7 @@ static void createnotify(struct wl_listener *listener, void *data);
+@@ -289,6 +297,7 @@ static void createnotify(struct wl_listener *listener, void *data);
  static void createpointer(struct wlr_pointer *pointer);
  static void createpointerconstraint(struct wl_listener *listener, void *data);
  static void createpopup(struct wl_listener *listener, void *data);
@@ -30,7 +39,7 @@ index 4cfd0fd..9f6d8b4 100644
  static void cursorconstrain(struct wlr_pointer_constraint_v1 *constraint);
  static void cursorframe(struct wl_listener *listener, void *data);
  static void cursorwarptohint(void);
-@@ -301,6 +308,7 @@ static void destroylocksurface(struct wl_listener *listener, void *data);
+@@ -301,6 +310,7 @@ static void destroylocksurface(struct wl_listener *listener, void *data);
  static void destroynotify(struct wl_listener *listener, void *data);
  static void destroypointerconstraint(struct wl_listener *listener, void *data);
  static void destroysessionlock(struct wl_listener *listener, void *data);
@@ -38,7 +47,7 @@ index 4cfd0fd..9f6d8b4 100644
  static void destroykeyboardgroup(struct wl_listener *listener, void *data);
  static Monitor *dirtomon(enum wlr_direction dir);
  static void focusclient(Client *c, int lift);
-@@ -347,11 +355,13 @@ static void setfullscreen(Client *c, int fullscreen);
+@@ -347,11 +357,13 @@ static void setfullscreen(Client *c, int fullscreen);
  static void setlayout(const Arg *arg);
  static void setmfact(const Arg *arg);
  static void setmon(Client *c, Monitor *m, uint32_t newtags);
@@ -52,7 +61,15 @@ index 4cfd0fd..9f6d8b4 100644
  static void tag(const Arg *arg);
  static void tagmon(const Arg *arg);
  static void tile(Monitor *m);
-@@ -476,6 +486,9 @@ static struct wl_listener xwayland_ready = {.notify = xwaylandready};
+@@ -366,6 +378,7 @@ static void updatemons(struct wl_listener *listener, void *data);
+ static void updatetitle(struct wl_listener *listener, void *data);
+ static void urgent(struct wl_listener *listener, void *data);
+ static void view(const Arg *arg);
++static void warpcursor(Monitor *m);
+ static void virtualkeyboard(struct wl_listener *listener, void *data);
+ static void virtualpointer(struct wl_listener *listener, void *data);
+ static Monitor *xytomon(double x, double y);
+@@ -476,6 +489,9 @@ static struct wl_listener xwayland_ready = {.notify = xwaylandready};
  static struct wlr_xwayland *xwayland;
  #endif
  
@@ -62,14 +79,36 @@ index 4cfd0fd..9f6d8b4 100644
  /* configuration, allows nested code to access above variables */
  #include "config.h"
  
-@@ -543,6 +556,14 @@ applyrules(Client *c)
+@@ -521,7 +537,7 @@ applyrules(Client *c)
+ 	/* rule matching */
+ 	const char *appid, *title;
+ 	uint32_t newtags = 0;
+-	int i;
++	int i, rw = 0, rh = 0;
+ 	const Rule *r;
+ 	Monitor *mon = selmon, *m;
+ 
+@@ -533,6 +549,10 @@ applyrules(Client *c)
+ 				&& (!r->id || strstr(appid, r->id))) {
+ 			c->isfloating = r->isfloating;
+ 			newtags |= r->tags;
++			if (r->width > 0)
++				rw = r->width;
++			if (r->height > 0)
++				rh = r->height;
+ 			i = 0;
+ 			wl_list_for_each(m, &mons, link) {
+ 				if (r->monitor == i++)
+@@ -543,6 +563,16 @@ applyrules(Client *c)
  
  	c->isfloating |= client_is_float_type(c);
  	setmon(c, mon, newtags);
-+	if (c->isfloating && mon && strstr(appid, "clip-menu")) {
-+		struct wlr_box box;
-+		box.width = MAX(320, MIN(1100, mon->w.width - 40));
-+		box.height = MAX(240, MIN(680, mon->w.height - 40));
++	if (c->isfloating && mon) {
++		struct wlr_box box = c->geom;
++		if (rw > 0)
++			box.width = MAX(320, MIN(rw, mon->w.width - 40));
++		if (rh > 0)
++			box.height = MAX(240, MIN(rh, mon->w.height - 40));
 +		box.x = mon->w.x + (mon->w.width - box.width) / 2;
 +		box.y = mon->w.y + (mon->w.height - box.height) / 2;
 +		resize(c, box, 0);
@@ -77,7 +116,35 @@ index 4cfd0fd..9f6d8b4 100644
  }
  
  void
-@@ -1155,7 +1176,7 @@ createmon(struct wl_listener *listener, void *data)
+@@ -660,6 +690,8 @@ axisnotify(struct wl_listener *listener, void *data)
+ 	unsigned int adir;
+ 	struct wlr_keyboard *keyboard;
+ 	uint32_t mods;
++	double delta = event->delta;
++	int32_t delta_discrete = event->delta_discrete;
+ 
+ 	wlr_idle_notifier_v1_notify_activity(idle_notifier, seat);
+ 
+@@ -676,10 +708,16 @@ axisnotify(struct wl_listener *listener, void *data)
+ 		}
+ 	}
+ 
++	if (event->source == WL_POINTER_AXIS_SOURCE_WHEEL
++			|| event->source == WL_POINTER_AXIS_SOURCE_WHEEL_TILT) {
++		delta *= mouse_scroll_factor;
++		delta_discrete = (int32_t)(delta_discrete * mouse_scroll_factor);
++	}
++
+ 	/* Notify the client with pointer focus of the axis event. */
+ 	wlr_seat_pointer_notify_axis(seat,
+-			event->time_msec, event->orientation, event->delta,
+-			event->delta_discrete, event->source, event->relative_direction);
++			event->time_msec, event->orientation, delta,
++			delta_discrete, event->source, event->relative_direction);
+ }
+ 
+ void
+@@ -1155,7 +1193,7 @@ createmon(struct wl_listener *listener, void *data)
  
  	wlr_output_state_init(&state);
  	/* Initialize monitor state using configured rules */
@@ -86,7 +153,7 @@ index 4cfd0fd..9f6d8b4 100644
  	for (r = monrules; r < END(monrules); r++) {
  		if (!r->name || strstr(wlr_output->name, r->name)) {
  			m->m.x = r->x;
-@@ -1379,6 +1400,25 @@ destroylayersurfacenotify(struct wl_listener *listener, void *data)
+@@ -1379,6 +1417,25 @@ destroylayersurfacenotify(struct wl_listener *listener, void *data)
  	free(l);
  }
  
@@ -112,7 +179,7 @@ index 4cfd0fd..9f6d8b4 100644
  void
  destroylock(SessionLock *lock, int unlock)
  {
-@@ -1387,6 +1427,7 @@ destroylock(SessionLock *lock, int unlock)
+@@ -1387,6 +1444,7 @@ destroylock(SessionLock *lock, int unlock)
  		goto destroy;
  
  	wlr_scene_node_set_enabled(&locked_bg->node, 0);
@@ -120,7 +187,7 @@ index 4cfd0fd..9f6d8b4 100644
  
  	focusclient(focustop(selmon), 0);
  	motionnotify(0, NULL, 0, 0, 0, 0);
-@@ -1541,7 +1582,21 @@ focusclient(Client *c, int lift)
+@@ -1541,7 +1599,21 @@ focusclient(Client *c, int lift)
  		/* Don't change border color if there is an exclusive focus or we are
  		 * handling a drag operation */
  		if (!exclusive_focus && !seat->drag)
@@ -143,7 +210,23 @@ index 4cfd0fd..9f6d8b4 100644
  	}
  
  	/* If an overlay is focused, don't focus or activate the client,
-@@ -1703,6 +1758,9 @@ inputdevice(struct wl_listener *listener, void *data)
+@@ -1590,12 +1662,15 @@ void
+ focusmon(const Arg *arg)
+ {
+ 	int i = 0, nmons = wl_list_length(&mons);
++	Monitor *oldmon = selmon;
+ 	if (nmons) {
+ 		do /* don't switch to disabled mons */
+ 			selmon = dirtomon(arg->i);
+ 		while (!selmon->wlr_output->enabled && i++ < nmons);
+ 	}
+ 	focusclient(focustop(selmon), 1);
++	if (selmon != oldmon)
++		warpcursor(selmon);
+ }
+ 
+ void
+@@ -1703,6 +1778,9 @@ inputdevice(struct wl_listener *listener, void *data)
  	case WLR_INPUT_DEVICE_POINTER:
  		createpointer(wlr_pointer_from_input_device(device));
  		break;
@@ -153,7 +236,7 @@ index 4cfd0fd..9f6d8b4 100644
  	default:
  		/* TODO handle other input device types */
  		break;
-@@ -1727,6 +1785,13 @@ keybinding(uint32_t mods, xkb_keysym_t sym)
+@@ -1727,6 +1805,13 @@ keybinding(uint32_t mods, xkb_keysym_t sym)
  	 * processing.
  	 */
  	const Key *k;
@@ -167,7 +250,7 @@ index 4cfd0fd..9f6d8b4 100644
  	for (k = keys; k < END(keys); k++) {
  		if (CLEANMASK(mods) == CLEANMASK(k->mod) && sym == k->keysym && k->func)
  			return k;
-@@ -1768,6 +1833,10 @@ keypress(struct wl_listener *listener, void *data)
+@@ -1768,6 +1853,10 @@ keypress(struct wl_listener *listener, void *data)
  				break;
  			}
  		}
@@ -178,7 +261,7 @@ index 4cfd0fd..9f6d8b4 100644
  	}
  
  	if (handled && group->wlr_group->keyboard.repeat_info.delay > 0)
-@@ -1857,6 +1926,7 @@ locksession(struct wl_listener *listener, void *data)
+@@ -1857,6 +1946,7 @@ locksession(struct wl_listener *listener, void *data)
  	LISTEN(&session_lock->events.unlock, &lock->unlock, unlocksession);
  
  	wlr_session_lock_v1_send_locked(session_lock);
@@ -186,7 +269,7 @@ index 4cfd0fd..9f6d8b4 100644
  }
  
  void
-@@ -1906,8 +1976,8 @@ mapnotify(struct wl_listener *listener, void *data)
+@@ -1906,8 +1996,8 @@ mapnotify(struct wl_listener *listener, void *data)
  	c->geom.width += 2 * c->bw;
  	c->geom.height += 2 * c->bw;
  
@@ -197,7 +280,7 @@ index 4cfd0fd..9f6d8b4 100644
  	wl_list_insert(&fstack, &c->flink);
  
  	c->foreign_toplevel_handle = wlr_ext_foreign_toplevel_handle_v1_create(
-@@ -1969,6 +2039,7 @@ monocle(Monitor *m)
+@@ -1969,6 +2059,7 @@ monocle(Monitor *m)
  	wl_list_for_each(c, &clients, link) {
  		if (!VISIBLEON(c, m) || c->isfloating || c->isfullscreen)
  			continue;
@@ -205,7 +288,7 @@ index 4cfd0fd..9f6d8b4 100644
  		resize(c, m->w, 0);
  		n++;
  	}
-@@ -2259,6 +2330,18 @@ printstatus(void)
+@@ -2259,6 +2350,18 @@ printstatus(void)
  	Monitor *m = NULL;
  	Client *c;
  	uint32_t occ, urg, sel;
@@ -224,7 +307,7 @@ index 4cfd0fd..9f6d8b4 100644
  
  	wl_list_for_each(m, &mons, link) {
  		occ = urg = 0;
-@@ -2284,8 +2367,12 @@ printstatus(void)
+@@ -2284,8 +2387,12 @@ printstatus(void)
  		}
  
  		printf("%s selmon %u\n", m->wlr_output->name, m == selmon);
@@ -239,7 +322,7 @@ index 4cfd0fd..9f6d8b4 100644
  		printf("%s layout %s\n", m->wlr_output->name, m->ltsymbol);
  	}
  	fflush(stdout);
-@@ -2309,6 +2396,43 @@ powermgrsetmode(struct wl_listener *listener, void *data)
+@@ -2309,6 +2416,43 @@ powermgrsetmode(struct wl_listener *listener, void *data)
  	updatemons(NULL, NULL);
  }
  
@@ -283,7 +366,7 @@ index 4cfd0fd..9f6d8b4 100644
  void
  quit(const Arg *arg)
  {
-@@ -2900,6 +3024,7 @@ tile(Monitor *m)
+@@ -2900,6 +3044,7 @@ tile(Monitor *m)
  	wl_list_for_each(c, &clients, link) {
  		if (!VISIBLEON(c, m) || c->isfloating || c->isfullscreen)
  			continue;
@@ -291,3 +374,29 @@ index 4cfd0fd..9f6d8b4 100644
  		if (i < m->nmaster) {
  			resize(c, (struct wlr_box){.x = m->w.x, .y = m->w.y + my, .width = mw,
  				.height = (m->w.height - my) / (MIN(n, m->nmaster) - i)}, 0);
+@@ -3165,6 +3310,25 @@ urgent(struct wl_listener *listener, void *data)
+ 		client_set_border_color(c, urgentcolor);
+ }
+ 
++void
++warpcursor(Monitor *m)
++{
++	Client *c;
++	double x, y;
++
++	if (!m)
++		return;
++	if ((c = focustop(m))) {
++		x = c->geom.x + c->geom.width / 2.0;
++		y = c->geom.y + c->geom.height / 2.0;
++	} else {
++		x = m->m.x + m->m.width / 2.0;
++		y = m->m.y + m->m.height / 2.0;
++	}
++	wlr_cursor_warp_closest(cursor, NULL, x, y);
++	motionnotify(0, NULL, 0, 0, 0, 0);
++}
++
+ void
+ view(const Arg *arg)
+ {

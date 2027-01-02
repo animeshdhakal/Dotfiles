@@ -1,0 +1,760 @@
+diff --git a/build.zig b/build.zig
+index cdbe456..7d81b3c 100644
+--- a/build.zig
++++ b/build.zig
+@@ -82,6 +82,7 @@ pub fn build(b: *Build) !void {
+     scanner.addSystemProtocol("stable/viewporter/viewporter.xml");
+ 
+     scanner.generate("wl_compositor", 4);
++    scanner.generate("wl_shm", 1);
+     scanner.generate("wl_output", 3);
+     scanner.generate("wl_seat", 5);
+     scanner.generate("ext_session_lock_manager_v1", 1);
+@@ -105,6 +106,13 @@ pub fn build(b: *Build) !void {
+     });
+     waylock.root_module.addOptions("build_options", options);
+ 
++    waylock.root_module.addCSourceFile(.{
++        .file = b.path("src/image.c"),
++        .flags = &.{ "-O2", "-Wall", "-Wextra" },
++    });
++    waylock.root_module.addIncludePath(b.path("src"));
++    waylock.root_module.linkSystemLibrary("jpeg", .{});
++    waylock.root_module.linkSystemLibrary("png16", .{});
+     waylock.root_module.linkSystemLibrary("pam", .{});
+ 
+     waylock.root_module.addImport("wayland", wayland);
+diff --git a/src/Lock.zig b/src/Lock.zig
+index 3fd4685..48fbe99 100644
+--- a/src/Lock.zig
++++ b/src/Lock.zig
+@@ -24,6 +24,28 @@ const Output = @import("Output.zig");
+ const Seat = @import("Seat.zig");
+ const PasswordBuffer = @import("PasswordBuffer.zig");
+ 
++pub const img = struct {
++    pub const WaylockImage = extern struct {
++        rgb: ?[*]u8,
++        width: c_int,
++        height: c_int,
++    };
++
++    pub extern fn waylock_image_load(path: [*:0]const u8, out: *WaylockImage) c_int;
++    pub extern fn waylock_image_free(img: *WaylockImage) void;
++    pub extern fn waylock_image_fill_xrgb(img: *const WaylockImage, dst: [*]u32, dst_w: c_int, dst_h: c_int) void;
++    pub extern fn waylock_image_update_border_xrgb(
++        img: *const WaylockImage,
++        dst: [*]u32,
++        dst_w: c_int,
++        dst_h: c_int,
++        border_px: c_int,
++        draw_color: c_int,
++        rgb: u32,
++    ) void;
++    pub extern fn waylock_create_shm_fd(size: usize) c_int;
++};
++
+ pub const Color = enum {
+     init,
+     input,
+@@ -39,8 +61,9 @@ pub const Options = struct {
+     input_color: u24 = 0x6c71c4,
+     input_alt_color: u24 = 0x6c71c4,
+     fail_color: u24 = 0xdc322f,
++    image_path: ?[:0]const u8 = null,
+ 
+-    fn rgb(options: Options, color: Color) u24 {
++    pub fn rgb(options: Options, color: Color) u24 {
+         return switch (color) {
+             .init => options.init_color,
+             .input => options.input_color,
+@@ -67,6 +90,7 @@ state: enum {
+ } = .initializing,
+ 
+ color: Color = .init,
++options: Options,
+ 
+ fork_on_lock: bool,
+ ready_fd: ?posix.fd_t,
+@@ -76,11 +100,13 @@ pollfds: [2]posix.pollfd,
+ 
+ display: *wl.Display,
+ compositor: ?*wl.Compositor = null,
++shm: ?*wl.Shm = null,
+ session_lock_manager: ?*ext.SessionLockManagerV1 = null,
+ session_lock: ?*ext.SessionLockV1 = null,
+ viewporter: ?*wp.Viewporter = null,
+ buffer_manager: ?*wp.SinglePixelBufferManagerV1 = null,
+ buffers: [4]*wl.Buffer,
++image: ?img.WaylockImage = null,
+ 
+ seats: wl.list.Head(Seat, .link),
+ outputs: wl.list.Head(Output, .link),
+@@ -90,9 +116,20 @@ password: PasswordBuffer,
+ auth_connection: auth.Connection,
+ 
+ pub fn run(io: Io, gpa: mem.Allocator, options: Options) void {
++    var loaded_image: ?img.WaylockImage = null;
++    if (options.image_path) |path| {
++        var tmp: img.WaylockImage = undefined;
++        if (img.waylock_image_load(path.ptr, &tmp) == 0) {
++            loaded_image = tmp;
++        } else {
++            log.warn("failed to load background image '{s}', falling back to solid color", .{path});
++        }
++    }
++
+     var lock: Lock = .{
+         .io = io,
+         .gpa = gpa,
++        .options = options,
+         .fork_on_lock = options.fork_on_lock,
+         .ready_fd = options.ready_fd,
+         .ignore_empty_password = options.ignore_empty_password,
+@@ -101,6 +138,7 @@ pub fn run(io: Io, gpa: mem.Allocator, options: Options) void {
+             fatal("failed to connect to a wayland compositor: {s}", .{@errorName(err)});
+         },
+         .buffers = undefined,
++        .image = loaded_image,
+         .seats = undefined,
+         .outputs = undefined,
+         .xkb_context = xkb.Context.new(.no_flags) orelse fatal_oom(),
+@@ -141,6 +179,11 @@ pub fn run(io: Io, gpa: mem.Allocator, options: Options) void {
+     if (lock.session_lock_manager == null) fatal_not_advertised(ext.SessionLockManagerV1);
+     if (lock.viewporter == null) fatal_not_advertised(wp.Viewporter);
+     if (lock.buffer_manager == null) fatal_not_advertised(wp.SinglePixelBufferManagerV1);
++    if (lock.image != null and lock.shm == null) {
++        log.warn("wl_shm not advertised, falling back to solid color", .{});
++        img.waylock_image_free(&lock.image.?);
++        lock.image = null;
++    }
+ 
+     lock.buffers = create_buffers(lock.buffer_manager.?, options) catch fatal_oom();
+     lock.buffer_manager.?.destroy();
+@@ -265,6 +308,8 @@ fn flush_wayland_and_prepare_read(lock: *Lock) void {
+ fn deinit(lock: *Lock) void {
+     if (lock.compositor) |compositor| compositor.destroy();
+     if (lock.viewporter) |viewporter| viewporter.destroy();
++    if (lock.shm) |shm| shm.destroy();
++    if (lock.image) |*image| img.waylock_image_free(image);
+     for (lock.buffers) |buffer| buffer.destroy();
+ 
+     assert(lock.buffer_manager == null);
+@@ -321,6 +366,7 @@ fn registry_event(lock: *Lock, registry: *wl.Registry, event: wl.Registry.Event)
+                     .wl_output = wl_output,
+                     .link = undefined,
+                 };
++                wl_output.setListener(*Output, Output.output_listener, output);
+                 lock.outputs.prepend(output);
+ 
+                 switch (lock.state) {
+@@ -338,6 +384,8 @@ fn registry_event(lock: *Lock, registry: *wl.Registry, event: wl.Registry.Event)
+                 try Seat.create(lock, ev.name, wl_seat);
+             } else if (mem.orderZ(u8, ev.interface, wp.Viewporter.interface.name) == .eq) {
+                 lock.viewporter = try registry.bind(ev.name, wp.Viewporter, 1);
++            } else if (mem.orderZ(u8, ev.interface, wl.Shm.interface.name) == .eq) {
++                lock.shm = try registry.bind(ev.name, wl.Shm, 1);
+             } else if (mem.orderZ(u8, ev.interface, wp.SinglePixelBufferManagerV1.interface.name) == .eq) {
+                 lock.buffer_manager = try registry.bind(ev.name, wp.SinglePixelBufferManagerV1, 1);
+             }
+@@ -429,7 +477,7 @@ pub fn set_color(lock: *Lock, color: Color) void {
+ 
+     var it = lock.outputs.iterator(.forward);
+     while (it.next()) |output| {
+-        output.attach_buffer(lock.buffers[@intFromEnum(lock.color)]);
++        output.update_surface();
+     }
+ }
+ 
+diff --git a/src/Output.zig b/src/Output.zig
+index d13a6c7..9d97d04 100644
+--- a/src/Output.zig
++++ b/src/Output.zig
+@@ -4,7 +4,7 @@ const std = @import("std");
+ const log = std.log;
+ const math = std.math;
+ const mem = std.mem;
+-const os = std.os;
++const posix = std.posix;
+ 
+ const wayland = @import("wayland");
+ const wl = wayland.client.wl;
+@@ -13,6 +13,8 @@ const ext = wayland.client.ext;
+ 
+ const Lock = @import("Lock.zig");
+ 
++const border_logical_px: i32 = 6;
++
+ lock: *Lock,
+ name: u32,
+ wl_output: *wl.Output,
+@@ -21,12 +23,30 @@ viewport: ?*wp.Viewport = null,
+ lock_surface: ?*ext.SessionLockSurfaceV1 = null,
+ 
+ configured: bool = false,
++scale: i32 = 1,
+ // These fields are not used before the first configure is received.
+ width: u31 = undefined,
+ height: u31 = undefined,
+ 
++shm_pool: ?*wl.ShmPool = null,
++shm_buffer: ?*wl.Buffer = null,
++shm_data: ?[]align(std.heap.page_size_min) u8 = null,
++shm_w: i32 = 0,
++shm_h: i32 = 0,
++
+ link: wl.list.Link,
+ 
++pub fn output_listener(_: *wl.Output, event: wl.Output.Event, output: *Output) void {
++    switch (event) {
++        .scale => |ev| {
++            if (ev.factor > 0) {
++                output.scale = ev.factor;
++            }
++        },
++        else => {},
++    }
++}
++
+ pub fn create_surface(output: *Output) !void {
+     const surface = try output.lock.compositor.?.createSurface();
+     output.surface = surface;
+@@ -38,7 +58,25 @@ pub fn create_surface(output: *Output) !void {
+     output.viewport = try output.lock.viewporter.?.getViewport(surface);
+ }
+ 
++fn destroy_shm(output: *Output) void {
++    if (output.shm_buffer) |buf| {
++        buf.destroy();
++        output.shm_buffer = null;
++    }
++    if (output.shm_pool) |pool| {
++        pool.destroy();
++        output.shm_pool = null;
++    }
++    if (output.shm_data) |data| {
++        posix.munmap(data);
++        output.shm_data = null;
++    }
++    output.shm_w = 0;
++    output.shm_h = 0;
++}
++
+ pub fn destroy(output: *Output) void {
++    output.destroy_shm();
+     output.wl_output.release();
+     if (output.viewport) |viewport| viewport.destroy();
+     if (output.lock_surface) |lock_surface| lock_surface.destroy();
+@@ -53,18 +91,107 @@ fn lock_surface_listener(
+     event: ext.SessionLockSurfaceV1.Event,
+     output: *Output,
+ ) void {
+-    const lock = output.lock;
+     switch (event) {
+         .configure => |ev| {
+             output.configured = true;
+             output.width = @min(std.math.maxInt(u31), ev.width);
+             output.height = @min(std.math.maxInt(u31), ev.height);
+             output.lock_surface.?.ackConfigure(ev.serial);
+-            output.attach_buffer(lock.buffers[@intFromEnum(lock.color)]);
++            output.update_surface();
+         },
+     }
+ }
+ 
++fn ensure_shm_buffer(output: *Output, image: *const Lock.img.WaylockImage) bool {
++    const buf_w: i32 = @as(i32, output.width) * output.scale;
++    const buf_h: i32 = @as(i32, output.height) * output.scale;
++    if (buf_w <= 0 or buf_h <= 0) return false;
++
++    if (output.shm_buffer != null and output.shm_w == buf_w and output.shm_h == buf_h) {
++        return true;
++    }
++
++    output.destroy_shm();
++
++    const shm = output.lock.shm orelse return false;
++    const stride: usize = @as(usize, @intCast(buf_w)) * 4;
++    const size: usize = stride * @as(usize, @intCast(buf_h));
++
++    const fd = Lock.img.waylock_create_shm_fd(size);
++    if (fd < 0) {
++        log.err("failed to create shm fd", .{});
++        return false;
++    }
++    defer _ = posix.system.close(fd);
++
++    const mapped = posix.mmap(
++        null,
++        size,
++        .{ .READ = true, .WRITE = true },
++        .{ .TYPE = .SHARED },
++        fd,
++        0,
++    ) catch |err| {
++        log.err("mmap failed: {s}", .{@errorName(err)});
++        return false;
++    };
++
++    const pool = shm.createPool(fd, @intCast(size)) catch {
++        posix.munmap(mapped);
++        log.err("failed to create wl_shm_pool", .{});
++        return false;
++    };
++
++    const buffer = pool.createBuffer(
++        0,
++        buf_w,
++        buf_h,
++        @intCast(stride),
++        .xrgb8888,
++    ) catch {
++        pool.destroy();
++        posix.munmap(mapped);
++        log.err("failed to create wl_buffer", .{});
++        return false;
++    };
++
++    const pixels: [*]u32 = @ptrCast(@alignCast(mapped.ptr));
++    Lock.img.waylock_image_fill_xrgb(image, pixels, buf_w, buf_h);
++
++    output.shm_pool = pool;
++    output.shm_buffer = buffer;
++    output.shm_data = mapped;
++    output.shm_w = buf_w;
++    output.shm_h = buf_h;
++    return true;
++}
++
++pub fn update_surface(output: *Output) void {
++    if (!output.configured) return;
++    const lock = output.lock;
++
++    if (lock.image) |*image| {
++        if (output.ensure_shm_buffer(image)) {
++            const pixels: [*]u32 = @ptrCast(@alignCast(output.shm_data.?.ptr));
++            const draw_color: c_int = if (lock.color == .init) 0 else 1;
++            const rgb: u32 = lock.options.rgb(lock.color);
++            Lock.img.waylock_image_update_border_xrgb(
++                image,
++                pixels,
++                output.shm_w,
++                output.shm_h,
++                border_logical_px * output.scale,
++                draw_color,
++                rgb,
++            );
++            output.attach_buffer(output.shm_buffer.?);
++            return;
++        }
++    }
++
++    output.attach_buffer(lock.buffers[@intFromEnum(lock.color)]);
++}
++
+ pub fn attach_buffer(output: *Output, buffer: *wl.Buffer) void {
+     if (!output.configured) return;
+     output.surface.?.attach(buffer, 0, 0);
+diff --git a/src/image.c b/src/image.c
+new file mode 100644
+index 0000000..61d979e
+--- /dev/null
++++ b/src/image.c
+@@ -0,0 +1,323 @@
++#define _GNU_SOURCE
++#include "image.h"
++
++#include <errno.h>
++#include <fcntl.h>
++#include <setjmp.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++#include <sys/mman.h>
++#include <unistd.h>
++
++#include <jpeglib.h>
++#include <png.h>
++
++struct my_jpeg_error {
++    struct jpeg_error_mgr pub;
++    jmp_buf setjmp_buffer;
++};
++
++static void my_jpeg_error_exit(j_common_ptr cinfo) {
++    struct my_jpeg_error *err = (struct my_jpeg_error *)cinfo->err;
++    longjmp(err->setjmp_buffer, 1);
++}
++
++static int load_jpeg(FILE *fp, WaylockImage *out) {
++    struct jpeg_decompress_struct cinfo;
++    struct my_jpeg_error jerr;
++
++    cinfo.err = jpeg_std_error(&jerr.pub);
++    jerr.pub.error_exit = my_jpeg_error_exit;
++
++    if (setjmp(jerr.setjmp_buffer)) {
++        jpeg_destroy_decompress(&cinfo);
++        free(out->rgb);
++        out->rgb = NULL;
++        return -1;
++    }
++
++    jpeg_create_decompress(&cinfo);
++    jpeg_stdio_src(&cinfo, fp);
++    if (jpeg_read_header(&cinfo, TRUE) != JPEG_HEADER_OK) {
++        jpeg_destroy_decompress(&cinfo);
++        return -1;
++    }
++
++    cinfo.out_color_space = JCS_RGB;
++    jpeg_start_decompress(&cinfo);
++
++    int w = (int)cinfo.output_width;
++    int h = (int)cinfo.output_height;
++    int ch = cinfo.output_components;
++    if (w <= 0 || h <= 0 || ch != 3) {
++        jpeg_destroy_decompress(&cinfo);
++        return -1;
++    }
++
++    size_t row_stride = (size_t)w * 3;
++    uint8_t *buf = malloc((size_t)h * row_stride);
++    if (!buf) {
++        jpeg_destroy_decompress(&cinfo);
++        return -1;
++    }
++    out->rgb = buf;
++
++    while (cinfo.output_scanline < cinfo.output_height) {
++        JSAMPROW row = buf + (size_t)cinfo.output_scanline * row_stride;
++        jpeg_read_scanlines(&cinfo, &row, 1);
++    }
++
++    jpeg_finish_decompress(&cinfo);
++    jpeg_destroy_decompress(&cinfo);
++
++    out->width = w;
++    out->height = h;
++    return 0;
++}
++
++static int load_png(FILE *fp, WaylockImage *out) {
++    png_structp png = png_create_read_struct(PNG_LIBPNG_VER_STRING, NULL, NULL, NULL);
++    if (!png) return -1;
++
++    png_infop info = png_create_info_struct(png);
++    if (!info) {
++        png_destroy_read_struct(&png, NULL, NULL);
++        return -1;
++    }
++
++    uint8_t *buf = NULL;
++    png_bytep *rows = NULL;
++
++    if (setjmp(png_jmpbuf(png))) {
++        free(rows);
++        free(buf);
++        png_destroy_read_struct(&png, &info, NULL);
++        return -1;
++    }
++
++    png_init_io(png, fp);
++    png_read_info(png, info);
++
++    png_uint_32 w = png_get_image_width(png, info);
++    png_uint_32 h = png_get_image_height(png, info);
++    png_byte color_type = png_get_color_type(png, info);
++    png_byte bit_depth = png_get_bit_depth(png, info);
++
++    if (bit_depth == 16) png_set_strip_16(png);
++    if (color_type == PNG_COLOR_TYPE_PALETTE) png_set_palette_to_rgb(png);
++    if (color_type == PNG_COLOR_TYPE_GRAY && bit_depth < 8) png_set_expand_gray_1_2_4_to_8(png);
++    if (png_get_valid(png, info, PNG_INFO_tRNS)) png_set_tRNS_to_alpha(png);
++    if (color_type == PNG_COLOR_TYPE_GRAY || color_type == PNG_COLOR_TYPE_GRAY_ALPHA) png_set_gray_to_rgb(png);
++    if (color_type & PNG_COLOR_MASK_ALPHA) png_set_strip_alpha(png);
++    if (png_get_valid(png, info, PNG_INFO_tRNS)) png_set_strip_alpha(png);
++
++    png_read_update_info(png, info);
++
++    size_t row_stride = (size_t)w * 3;
++    buf = malloc((size_t)h * row_stride);
++    rows = malloc((size_t)h * sizeof(png_bytep));
++    if (!buf || !rows) {
++        free(rows);
++        free(buf);
++        png_destroy_read_struct(&png, &info, NULL);
++        return -1;
++    }
++
++    for (png_uint_32 y = 0; y < h; y++) {
++        rows[y] = buf + (size_t)y * row_stride;
++    }
++
++    png_read_image(png, rows);
++    png_read_end(png, NULL);
++
++    free(rows);
++    png_destroy_read_struct(&png, &info, NULL);
++
++    out->rgb = buf;
++    out->width = (int)w;
++    out->height = (int)h;
++    return 0;
++}
++
++int waylock_image_load(const char *path, WaylockImage *out) {
++    memset(out, 0, sizeof(*out));
++    FILE *fp = fopen(path, "rb");
++    if (!fp) return -1;
++
++    uint8_t magic[8] = {0};
++    size_t n = fread(magic, 1, sizeof(magic), fp);
++    fseek(fp, 0, SEEK_SET);
++
++    int rc = -1;
++    if (n >= 3 && magic[0] == 0xFF && magic[1] == 0xD8 && magic[2] == 0xFF) {
++        rc = load_jpeg(fp, out);
++    } else if (n >= 8 && png_sig_cmp(magic, 0, 8) == 0) {
++        rc = load_png(fp, out);
++    }
++
++    fclose(fp);
++    return rc;
++}
++
++void waylock_image_free(WaylockImage *img) {
++    free(img->rgb);
++    memset(img, 0, sizeof(*img));
++}
++
++static inline uint32_t sample_bilinear_xrgb(
++    const WaylockImage *img,
++    double sx,
++    double sy
++) {
++    int max_x = img->width - 1;
++    int max_y = img->height - 1;
++    if (sx < 0.0) sx = 0.0;
++    if (sy < 0.0) sy = 0.0;
++    if (sx > (double)max_x) sx = (double)max_x;
++    if (sy > (double)max_y) sy = (double)max_y;
++
++    int x0 = (int)sx;
++    int y0 = (int)sy;
++    int x1 = x0 < max_x ? x0 + 1 : max_x;
++    int y1 = y0 < max_y ? y0 + 1 : max_y;
++    double fx = sx - (double)x0;
++    double fy = sy - (double)y0;
++    double inv_fx = 1.0 - fx;
++    double inv_fy = 1.0 - fy;
++
++    const uint8_t *p00 = img->rgb + ((size_t)y0 * (size_t)img->width + (size_t)x0) * 3;
++    const uint8_t *p10 = img->rgb + ((size_t)y0 * (size_t)img->width + (size_t)x1) * 3;
++    const uint8_t *p01 = img->rgb + ((size_t)y1 * (size_t)img->width + (size_t)x0) * 3;
++    const uint8_t *p11 = img->rgb + ((size_t)y1 * (size_t)img->width + (size_t)x1) * 3;
++
++    double w00 = inv_fx * inv_fy;
++    double w10 = fx * inv_fy;
++    double w01 = inv_fx * fy;
++    double w11 = fx * fy;
++
++    uint32_t r = (uint32_t)(p00[0] * w00 + p10[0] * w10 + p01[0] * w01 + p11[0] * w11 + 0.5);
++    uint32_t g = (uint32_t)(p00[1] * w00 + p10[1] * w10 + p01[1] * w01 + p11[1] * w11 + 0.5);
++    uint32_t b = (uint32_t)(p00[2] * w00 + p10[2] * w10 + p01[2] * w01 + p11[2] * w11 + 0.5);
++
++    return (0xFFu << 24) | (r << 16) | (g << 8) | b;
++}
++
++static void compute_cover_transform(
++    const WaylockImage *img,
++    int dst_w,
++    int dst_h,
++    double *out_scale,
++    double *out_off_x,
++    double *out_off_y
++) {
++    double sx = (double)img->width / (double)dst_w;
++    double sy = (double)img->height / (double)dst_h;
++    double scale = sx < sy ? sx : sy;
++    double crop_w = (double)dst_w * scale;
++    double crop_h = (double)dst_h * scale;
++    *out_scale = scale;
++    *out_off_x = ((double)img->width - crop_w) * 0.5;
++    *out_off_y = ((double)img->height - crop_h) * 0.5;
++}
++
++void waylock_image_fill_xrgb(const WaylockImage *img, uint32_t *dst, int dst_w, int dst_h) {
++    if (!img->rgb || dst_w <= 0 || dst_h <= 0) return;
++
++    double scale, off_x, off_y;
++    compute_cover_transform(img, dst_w, dst_h, &scale, &off_x, &off_y);
++
++    /* Fast path: exact 1:1 dimensions */
++    if (img->width == dst_w && img->height == dst_h) {
++        size_t total = (size_t)dst_w * (size_t)dst_h;
++        const uint8_t *src = img->rgb;
++        for (size_t i = 0; i < total; i++) {
++            dst[i] = (0xFFu << 24) | ((uint32_t)src[0] << 16) | ((uint32_t)src[1] << 8) | (uint32_t)src[2];
++            src += 3;
++        }
++        return;
++    }
++
++    for (int y = 0; y < dst_h; y++) {
++        double sy = off_y + ((double)y + 0.5) * scale - 0.5;
++        uint32_t *row = dst + (size_t)y * (size_t)dst_w;
++        for (int x = 0; x < dst_w; x++) {
++            double sx = off_x + ((double)x + 0.5) * scale - 0.5;
++            row[x] = sample_bilinear_xrgb(img, sx, sy);
++        }
++    }
++}
++
++void waylock_image_update_border_xrgb(
++    const WaylockImage *img,
++    uint32_t *dst,
++    int dst_w,
++    int dst_h,
++    int border_px,
++    int draw_color,
++    uint32_t rgb
++) {
++    if (dst_w <= 0 || dst_h <= 0 || border_px <= 0) return;
++    if (border_px * 2 > dst_w) border_px = dst_w / 2;
++    if (border_px * 2 > dst_h) border_px = dst_h / 2;
++
++    if (draw_color) {
++        uint32_t px = (0xFFu << 24) | (rgb & 0x00FFFFFFu);
++        for (int y = 0; y < border_px; y++) {
++            uint32_t *top = dst + (size_t)y * (size_t)dst_w;
++            uint32_t *bot = dst + (size_t)(dst_h - 1 - y) * (size_t)dst_w;
++            for (int x = 0; x < dst_w; x++) {
++                top[x] = px;
++                bot[x] = px;
++            }
++        }
++        for (int y = border_px; y < dst_h - border_px; y++) {
++            uint32_t *row = dst + (size_t)y * (size_t)dst_w;
++            for (int x = 0; x < border_px; x++) {
++                row[x] = px;
++                row[dst_w - 1 - x] = px;
++            }
++        }
++        return;
++    }
++
++    if (!img || !img->rgb) return;
++    double scale, off_x, off_y;
++    compute_cover_transform(img, dst_w, dst_h, &scale, &off_x, &off_y);
++
++    for (int y = 0; y < dst_h; y++) {
++        int is_tb = (y < border_px || y >= dst_h - border_px);
++        double sy = off_y + ((double)y + 0.5) * scale - 0.5;
++        uint32_t *row = dst + (size_t)y * (size_t)dst_w;
++        if (is_tb) {
++            for (int x = 0; x < dst_w; x++) {
++                double sx = off_x + ((double)x + 0.5) * scale - 0.5;
++                row[x] = sample_bilinear_xrgb(img, sx, sy);
++            }
++        } else {
++            for (int x = 0; x < border_px; x++) {
++                double sx_l = off_x + ((double)x + 0.5) * scale - 0.5;
++                int rx = dst_w - 1 - x;
++                double sx_r = off_x + ((double)rx + 0.5) * scale - 0.5;
++                row[x] = sample_bilinear_xrgb(img, sx_l, sy);
++                row[rx] = sample_bilinear_xrgb(img, sx_r, sy);
++            }
++        }
++    }
++}
++
++int waylock_create_shm_fd(size_t size) {
++    int fd = memfd_create("waylock-shm", MFD_CLOEXEC);
++    if (fd < 0) return -1;
++
++    int rc;
++    do {
++        rc = ftruncate(fd, (off_t)size);
++    } while (rc < 0 && errno == EINTR);
++
++    if (rc < 0) {
++        close(fd);
++        return -1;
++    }
++    return fd;
++}
+diff --git a/src/image.h b/src/image.h
+new file mode 100644
+index 0000000..dff704f
+--- /dev/null
++++ b/src/image.h
+@@ -0,0 +1,40 @@
++#ifndef WAYLOCK_IMAGE_H
++#define WAYLOCK_IMAGE_H
++
++#include <stddef.h>
++#include <stdint.h>
++
++typedef struct {
++    uint8_t *rgb;
++    int width;
++    int height;
++} WaylockImage;
++
++/* Load a JPEG or PNG file into an RGB888 buffer. Returns 0 on success, -1 on error. */
++int waylock_image_load(const char *path, WaylockImage *out);
++
++/* Free image pixel data. */
++void waylock_image_free(WaylockImage *img);
++
++/* Render the image aspect-filled (cover-cropped) into an XRGB8888 buffer of dst_w x dst_h. */
++void waylock_image_fill_xrgb(const WaylockImage *img, uint32_t *dst, int dst_w, int dst_h);
++
++/*
++ * Draw (or restore) a border of `border_px` pixels around the XRGB8888 buffer.
++ * If `draw_color` is non-zero, paint the border with `rgb` (0x00RRGGBB).
++ * If `draw_color` is zero, restore the border pixels from `img`.
++ */
++void waylock_image_update_border_xrgb(
++    const WaylockImage *img,
++    uint32_t *dst,
++    int dst_w,
++    int dst_h,
++    int border_px,
++    int draw_color,
++    uint32_t rgb
++);
++
++/* Create an anonymous memfd-backed shared memory file sized to `size` bytes. Returns fd or -1. */
++int waylock_create_shm_fd(size_t size);
++
++#endif
+diff --git a/src/main.zig b/src/main.zig
+index 0a72b98..3dcdffa 100644
+--- a/src/main.zig
++++ b/src/main.zig
+@@ -27,6 +27,7 @@ const usage =
+     \\  -input-color 0xRRGGBB      Set the color used after input.
+     \\  -input-alt-color 0xRRGGBB  Set the alternate color used after input.
+     \\  -fail-color 0xRRGGBB       Set the color used on authentication failure.
++    \\  -image <path>              Set a JPEG or PNG background image.
+     \\
+ ;
+ 
+@@ -54,6 +55,7 @@ pub fn main(init: process.Init) error{ OutOfMemory, Unexpected }!void {
+         .{ .name = "input-color", .kind = .arg },
+         .{ .name = "input-alt-color", .kind = .arg },
+         .{ .name = "fail-color", .kind = .arg },
++        .{ .name = "image", .kind = .arg },
+     }).parse(args[1..]) catch {
+         stderr.writeAll(usage) catch {};
+         process.exit(1);
+@@ -104,6 +106,7 @@ pub fn main(init: process.Init) error{ OutOfMemory, Unexpected }!void {
+     }
+     if (result.flags.@"input-alt-color") |raw| options.input_alt_color = parse_color(raw);
+     if (result.flags.@"fail-color") |raw| options.fail_color = parse_color(raw);
++    if (result.flags.image) |path| options.image_path = path;
+ 
+     Lock.run(io, init.gpa, options);
+ }

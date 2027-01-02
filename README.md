@@ -5,9 +5,11 @@ Linux (Aurora Fedora Remix / dwl) configuration files. The repository root mirro
 ```
 dotfiles/
 ├── .config/          # Configs (bat, btop, environment.d, fnott, fontconfig, foot, fuzzel, imv, kanshi, keyd, lazygit, mitos, starship, systemd, wl-kbptr, xdg-desktop-portal, xdg-desktop-portal-termfilechooser, yazi, zathura)
-├── .local/bin/       # dwl session and utility scripts (dwl-session, dwlb-status, dwl-audio, dwl-clip, dwl-emoji, dwl-keybinds, dwl-lock, dwl-power, dwl-shot)
+├── .local/bin/       # dwl session and utility scripts (dwl-session, dwlb-status, dwl-audio, dwl-bg, dwl-clip, dwl-emoji, dwl-keybinds, dwl-lock, dwl-mirror, dwl-power, dwl-shot)
 ├── dwl/              # dwl v0.9 config.h and dwl.patch
+├── dwl-bg/           # Wayland layer-shell wallpaper daemon (dwl-bg.c and Makefile)
 ├── dwlb/             # dwlb config.h and dwlb.patch
+├── waylock/          # waylock v1.6.0 patch (JPEG/PNG background image support)
 ├── greetd/           # greetd + tuigreet config, dwl.desktop, environments, and PAM config
 ├── Pictures/         # Wallpapers (background.jpg)
 ├── .tmux.conf

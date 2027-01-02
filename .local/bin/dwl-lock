@@ -2,6 +2,7 @@
 pgrep -x waylock >/dev/null && exit 0
 exec "$HOME/.local/bin/waylock" \
 	-ignore-empty-password \
+	-image "$HOME/dotfiles/Pictures/Wallpapers/background.jpg" \
 	-init-color 0x24283b \
 	-input-color 0x2e3c64 \
 	-input-alt-color 0x414868 \

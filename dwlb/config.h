@@ -27,7 +27,7 @@ static bool active_color_title = false;
 // scale (matches eDP-1 scale 2 for sharp HiDPI text)
 static uint32_t buffer_scale = 2;
 // font
-static char *fontstr = "JetBrainsMono Nerd Font:size=10:weight=medium";
+static char *fontstr = "JetBrainsMono Nerd Font Propo:size=10:weight=medium";
 // tag names
 static char *tags_names[] = { "1", "2", "3", "4", "5", "6", "7", "8", "9", "0" };
 

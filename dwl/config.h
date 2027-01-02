@@ -23,10 +23,16 @@ static const float fullscreen_bg[]         = {0.0f, 0.0f, 0.0f, 1.0f}; /* You ca
 static int log_level = WLR_ERROR;
 
 static const Rule rules[] = {
-	/* app_id             title       tags mask     isfloating   monitor */
-	{ "clip-menu",        NULL,       0,            1,           -1 },
-	{ "Gimp_EXAMPLE",     NULL,       0,            1,           -1 }, /* Start on currently visible tags floating, not tiled */
-	{ "firefox_EXAMPLE",  NULL,       1 << 8,       0,           -1 }, /* Start on ONLY tag "9" */
+	/* app_id             title       tags mask     isfloating   monitor  width  height */
+	{ "clip-menu",        NULL,       0,            1,           -1,      1100,  680 },
+	{ "yazi-float",       NULL,       0,            1,           -1,      1200,  740 },
+	{ "file-chooser",     NULL,       0,            1,           -1,      1200,  740 },
+	{ "tui-",             NULL,       0,            1,           -1,      1000,  660 },
+	{ "tui-btop",         NULL,       0,            1,           -1,      1400,  880 },
+	{ "tui-aerc",         NULL,       0,            1,           -1,      1400,  880 },
+	{ "ytm-rs",           NULL,       0,            1,           -1,      1400,  880 },
+	{ "Gimp_EXAMPLE",     NULL,       0,            1,           -1,      0,     0 }, /* Start on currently visible tags floating, not tiled */
+	{ "firefox_EXAMPLE",  NULL,       1 << 8,       0,           -1,      0,     0 }, /* Start on ONLY tag "9" */
     /* default/example rule: can be changed but cannot be eliminated; at least one rule must exist */
 };
 
@@ -100,6 +106,7 @@ LIBINPUT_CONFIG_ACCEL_PROFILE_ADAPTIVE
 */
 static const enum libinput_config_accel_profile accel_profile = LIBINPUT_CONFIG_ACCEL_PROFILE_ADAPTIVE;
 static const double accel_speed = 0.0;
+static const double mouse_scroll_factor = 1.5;
 
 /* You can choose between:
 LIBINPUT_CONFIG_TAP_MAP_LRM -- 1/2/3 finger tap maps to left/right/middle
@@ -137,9 +144,11 @@ static void
 monview(const Arg *arg)
 {
 	Monitor *target = tagtargetmon(arg->ui);
+	int switched_mon;
 	if (!target)
 		return;
-	if (target != selmon)
+	switched_mon = (target != selmon);
+	if (switched_mon)
 		selmon = target;
 	if ((arg->ui & TAGMASK) != selmon->tagset[selmon->seltags]) {
 		selmon->seltags ^= 1;
@@ -147,6 +156,8 @@ monview(const Arg *arg)
 	}
 	focusclient(focustop(selmon), 1);
 	arrange(selmon);
+	if (switched_mon)
+		warpcursor(selmon);
 	printstatus();
 }
 
@@ -238,6 +249,7 @@ focusdir(const Arg *arg)
 		if (adj && adj->data && ((Monitor *)adj->data)->wlr_output->enabled) {
 			selmon = adj->data;
 			focusclient(focustop(selmon), 1);
+			warpcursor(selmon);
 			printstatus();
 			return;
 		}
@@ -273,7 +285,93 @@ exitresize(const Arg *arg)
 #define SHCMD(cmd) { .v = (const char*[]){ "/bin/sh", "-c", cmd, NULL } }
 
 /* commands */
-static const char *termcmd[] = { "foot", NULL };
+static const char *termcmd[]  = { "foot", NULL };
+static const char *browsecmd[]= { "brave-origin", NULL };
+static const char *yazicmd[]  = { "foot", "--app-id=yazi-float", "-e", "yazi", NULL };
+static const char *ytmcmd[]   = { "ytm-rs", NULL };
+static const char *aerccmd[]  = { "foot", "--app-id=tui-aerc", "-e", "aerc", NULL };
+static const char *btopcmd[]  = { "foot", "--app-id=tui-btop", "-e", "btop", NULL };
+
+static const char *client_get_appid(Client *c);
+static void client_send_close(Client *c);
+
+typedef struct {
+	const char *appid;
+	const char **cmd;
+} ToggleApp;
+
+static const ToggleApp toggle_yazi = { "yazi-float", yazicmd };
+static const ToggleApp toggle_aerc = { "tui-aerc",   aerccmd };
+static const ToggleApp toggle_btop = { "tui-btop",   btopcmd };
+static const ToggleApp toggle_ytm  = { "ytm-rs",     ytmcmd  };
+
+static void
+toggleapp(const Arg *arg)
+{
+	const ToggleApp *ta = arg->v;
+	Client *c;
+	int found = 0;
+
+	wl_list_for_each(c, &clients, link) {
+		const char *app = client_get_appid(c);
+		if (app && strcmp(app, ta->appid) == 0) {
+			client_send_close(c);
+			found = 1;
+		}
+	}
+	if (!found) {
+		const Arg spawn_arg = {.v = ta->cmd};
+		spawn(&spawn_arg);
+	}
+}
+
+static void
+togglescratch(const Arg *arg)
+{
+	const ToggleApp *ta = arg->v;
+	Client *c, *match = NULL;
+
+	wl_list_for_each(c, &clients, link) {
+		const char *app = client_get_appid(c);
+		if (app && strcmp(app, ta->appid) == 0) {
+			match = c;
+			break;
+		}
+	}
+	if (!match) {
+		const Arg spawn_arg = {.v = ta->cmd};
+		spawn(&spawn_arg);
+		return;
+	}
+	if (!selmon)
+		return;
+	if (VISIBLEON(match, selmon)) {
+		if (match == focustop(selmon)) {
+			match->tags = 1u << TAGCOUNT;
+			arrange(selmon);
+			focusclient(focustop(selmon), 1);
+			printstatus();
+		} else {
+			focusclient(match, 1);
+		}
+	} else {
+		if (match->mon == selmon) {
+			match->tags = selmon->tagset[selmon->seltags];
+			arrange(selmon);
+		} else {
+			setmon(match, selmon, selmon->tagset[selmon->seltags]);
+		}
+		if (match->isfloating) {
+			struct wlr_box box = match->geom;
+			box.x = selmon->w.x + (selmon->w.width - box.width) / 2;
+			box.y = selmon->w.y + (selmon->w.height - box.height) / 2;
+			resize(match, box, 0);
+		}
+		focusclient(match, 1);
+		printstatus();
+	}
+}
+
 static const char *menucmd[] = {
 	"wmenu-run", "-i",
 	"-f", "JetBrainsMono Nerd Font 10",
@@ -288,6 +386,11 @@ static const Key keys[] = {
 	/* Core (mirrors Sway) */
 	{ MODKEY,                                     XKB_KEY_Return,                 spawn,            {.v = termcmd} },
 	{ MODKEY,                                     XKB_KEY_space,                  spawn,            {.v = menucmd} },
+	{ MODKEY|WLR_MODIFIER_ALT,                    XKB_KEY_b,                      spawn,            {.v = browsecmd} },
+	{ MODKEY|WLR_MODIFIER_ALT,                    XKB_KEY_f,                      toggleapp,        {.v = &toggle_yazi} },
+	{ MODKEY|WLR_MODIFIER_ALT,                    XKB_KEY_y,                      togglescratch,    {.v = &toggle_ytm} },
+	{ MODKEY|WLR_MODIFIER_ALT,                    XKB_KEY_m,                      toggleapp,        {.v = &toggle_aerc} },
+	{ MODKEY|WLR_MODIFIER_ALT,                    XKB_KEY_r,                      toggleapp,        {.v = &toggle_btop} },
 	{ MODKEY,                                     XKB_KEY_q,                      killclient,       {0} },
 	{ MODKEY|WLR_MODIFIER_CTRL,                   XKB_KEY_e,                      quit,             {0} },
 
@@ -349,6 +452,7 @@ static const Key keys[] = {
 	{ MODKEY|WLR_MODIFIER_CTRL,                   XKB_KEY_l,                      spawn,            SHCMD("$HOME/.local/bin/dwl-lock") },
 	{ MODKEY|WLR_MODIFIER_CTRL,                   XKB_KEY_a,                      spawn,            SHCMD("$HOME/.local/bin/dwl-audio") },
 	{ MODKEY|WLR_MODIFIER_CTRL,                   XKB_KEY_p,                      spawn,            SHCMD("$HOME/.local/bin/dwl-power") },
+	{ MODKEY|WLR_MODIFIER_CTRL,                   XKB_KEY_d,                      spawn,            SHCMD("$HOME/.local/bin/dwl-mirror") },
 
 	/* Hardware & media keys (direct wpctl/brightnessctl, no OSD popup; instant bar refresh on volume) */
 	{ 0,                                          XKB_KEY_XF86AudioRaiseVolume,   spawn,            SHCMD("wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+ && kill -USR1 \"$(cat ${XDG_RUNTIME_DIR:-/tmp}/dwlb-status.pid 2>/dev/null)\" 2>/dev/null || true") },
